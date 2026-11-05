@@ -487,9 +487,8 @@ const retainerDetailSchema = new mongoose.Schema(
   },
 );
 
-// ============================================
-// GENERAL DETAIL MODEL (Non-Retainer Services)
-// ============================================
+// General matters use the shared Matter record for parties, scope, status,
+// timelines, tasks, documents, invoices, and audit history.
 const generalDetailSchema = new mongoose.Schema(
   {
     matterId: {
@@ -505,208 +504,13 @@ const generalDetailSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-
-    // ============================================
-    // SERVICE TYPE
-    // ============================================
     serviceType: {
       type: String,
-      required: true,
-      enum: [
-        "notarial-services", // Attestations
-        "cac-registration", // New company incorporation
-        "perfection-of-title", // Land registry/Governor's consent
-        "litigation", // Court cases
-        "arbitration", // Arbitration proceedings
-        "mediation", // Mediation services
-        "legal-opinion", // Opinion writing
-        "drafting", // Contract/agreement drafting
-        "attestation", // Document attestation
-        "certification", // Document certification
-        "verification", // Document verification
-        "regulatory-filing", // NAFDAC, CAC, etc.
-        "other",
-      ],
-    },
-
-    otherServiceType: {
-      type: String,
+      required: [true, "Please specify the type of legal work"],
       trim: true,
+      minlength: [2, "Work type must be at least 2 characters"],
+      maxlength: [120, "Work type cannot exceed 120 characters"],
     },
-
-    serviceDescription: {
-      type: String,
-      trim: true,
-      required: true,
-      maxlength: 5000,
-    },
-
-    // ============================================
-    // BILLING (Nigerian Context)
-    // ============================================
-    billing: {
-      billingType: {
-        type: String,
-        enum: ["fixed-fee", "lpro-scale", "percentage", "hybrid"],
-        required: true,
-      },
-
-      // Fixed Fee
-      fixedFee: {
-        amount: Number,
-        currency: { type: String, default: "NGN" },
-      },
-
-      // LPRO Scale
-      lproScale: {
-        scale: {
-          type: String,
-          enum: ["Scale 1", "Scale 2", "Scale 3", "Scale 4", "Scale 5"],
-        },
-        reference: String, // Item reference from LPRO
-        calculatedAmount: Number,
-      },
-
-      // Percentage (e.g., % of property value)
-      percentage: {
-        rate: Number,
-        baseAmount: Number,
-        calculatedFee: Number,
-      },
-
-      // Tax
-      vatRate: { type: Number, default: 7.5 },
-      applyVAT: { type: Boolean, default: true },
-      applyWHT: { type: Boolean, default: true },
-      whtRate: { type: Number, enum: [5, 10], default: 5 },
-    },
-
-    // ============================================
-    // PROJECT STAGES (Nigerian billing pattern)
-    // ============================================
-    projectStages: [
-      {
-        stageName: { type: String, trim: true },
-        expectedDate: Date,
-        actualDate: Date,
-        percentageOfFee: Number,
-        amount: Number,
-        isPaid: { type: Boolean, default: false },
-        isCompleted: { type: Boolean, default: false },
-      },
-    ],
-
-    // ============================================
-    // PARTIES INVOLVED
-    // ============================================
-    partiesInvolved: [
-      {
-        name: { type: String, trim: true },
-        role: { type: String, trim: true },
-        contact: { type: String, trim: true },
-      },
-    ],
-
-    // ============================================
-    // DELIVERABLES
-    // ============================================
-    expectedDeliverables: [
-      {
-        deliverable: { type: String, trim: true },
-        dueDate: Date,
-        deliveryDate: Date,
-        status: {
-          type: String,
-          enum: ["pending", "in-progress", "delivered", "approved"],
-          default: "pending",
-        },
-      },
-    ],
-
-    // ============================================
-    // DOCUMENT TRACKING (Critical for Land/CAC)
-    // ============================================
-    documentsReceived: [
-      {
-        docName: { type: String, trim: true },
-        docType: {
-          type: String,
-          enum: ["original", "certified-copy", "photocopy"],
-        },
-        originalKeptByFirm: { type: Boolean, default: false },
-        receivedDate: Date,
-        returnDate: Date,
-        receiptNumber: String,
-      },
-    ],
-
-    // ============================================
-    // DISBURSEMENTS
-    // ============================================
-    disbursements: [disbursementSchema],
-
-    totalDisbursements: {
-      type: Number,
-      default: 0,
-    },
-
-    // ============================================
-    // COURT DETAILS (if litigation)
-    // ============================================
-    courtAppearances: [courtAppearanceSchema],
-
-    // ============================================
-    // NBA/STAMP COMPLIANCE
-    // ============================================
-    requiresNBAStamp: { type: Boolean, default: false },
-    nbaStampDetails: {
-      stampNumber: String,
-      stampDate: Date,
-      stampValue: Number,
-    },
-
-    // ============================================
-    // TIMELINE
-    // ============================================
-    requestDate: {
-      type: Date,
-      default: Date.now,
-    },
-    expectedCompletionDate: Date,
-    actualCompletionDate: Date,
-
-    // ============================================
-    // NOTES
-    // ============================================
-    procedureNotes: {
-      type: String,
-      trim: true,
-      maxlength: 5000,
-    },
-
-    specificRequirements: [
-      {
-        requirement: { type: String, trim: true },
-        status: {
-          type: String,
-          enum: ["pending", "met", "not-applicable"],
-          default: "pending",
-        },
-      },
-    ],
-
-    // ============================================
-    // JURISDICTION (Important for Nigerian matters)
-    // ============================================
-    jurisdiction: {
-      state: String, // e.g., "Lagos", "Abuja"
-      lga: String, // Local Government Area
-      court: String, // If litigation
-    },
-
-    // ============================================
-    // SOFT DELETE & AUDIT
-    // ============================================
     isDeleted: { type: Boolean, default: false },
     deletedAt: Date,
     deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
@@ -730,8 +534,6 @@ retainerDetailSchema.index({ firmId: 1, "billing.retainerFee": 1 });
 
 
 generalDetailSchema.index({ firmId: 1, serviceType: 1 });
-generalDetailSchema.index({ firmId: 1, expectedCompletionDate: 1 });
-generalDetailSchema.index({ firmId: 1, "jurisdiction.state": 1 });
 
 // ============================================
 // MIDDLEWARE
@@ -767,19 +569,9 @@ generalDetailSchema.pre("save", async function (next) {
   if (this.isNew && this.matterId) {
     const Matter = mongoose.model("Matter");
     const matter = await Matter.findById(this.matterId).select("firmId");
-    if (matter) {
-      this.firmId = matter.firmId;
-    }
+    if (!matter) throw new Error("Matter not found for general details");
+    this.firmId = matter.firmId;
   }
-
-  // Calculate total disbursements
-  if (this.isModified("disbursements")) {
-    this.totalDisbursements = this.disbursements.reduce(
-      (sum, d) => sum + (d.actualAmount || d.estimatedAmount || 0),
-      0,
-    );
-  }
-
   next();
 });
 
@@ -802,7 +594,7 @@ generalDetailSchema.virtual("matter", {
   justOne: true,
 });
 
-// Calculate Total with VAT and WHT
+// Calculate Retainer total with VAT and WHT
 retainerDetailSchema.virtual("totalWithTax").get(function () {
   const fee = this.billing.retainerFee || 0;
   const vat = this.billing.applyVAT ? fee * (this.billing.vatRate / 100) : 0;
@@ -816,37 +608,6 @@ retainerDetailSchema.virtual("totalWithTax").get(function () {
     gross: gross,
     wht: wht,
     net: net,
-  };
-});
-
-generalDetailSchema.virtual("totalWithTax").get(function () {
-  let baseFee = 0;
-
-  if (this.billing.billingType === "fixed-fee") {
-    baseFee = this.billing.fixedFee?.amount || 0;
-  } else if (this.billing.billingType === "lpro-scale") {
-    baseFee = this.billing.lproScale?.calculatedAmount || 0;
-  } else if (this.billing.billingType === "percentage") {
-    baseFee = this.billing.percentage?.calculatedFee || 0;
-  }
-
-  const vat = this.billing.applyVAT
-    ? baseFee * (this.billing.vatRate / 100)
-    : 0;
-  const gross = baseFee + vat;
-  const wht = this.billing.applyWHT
-    ? baseFee * (this.billing.whtRate / 100)
-    : 0;
-  const net = gross - wht;
-
-  return {
-    baseFee: baseFee,
-    vat: vat,
-    gross: gross,
-    wht: wht,
-    net: net,
-    disbursements: this.totalDisbursements || 0,
-    grandTotal: net + (this.totalDisbursements || 0),
   };
 });
 

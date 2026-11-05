@@ -1,4 +1,5 @@
-import React, { memo } from "react";
+/* eslint-disable react/prop-types */
+import { memo } from "react";
 import { Alert } from "antd";
 import { FileTextOutlined, BankOutlined, HomeOutlined, BulbOutlined, FileProtectOutlined, FolderOutlined } from "@ant-design/icons";
 
@@ -31,8 +32,8 @@ const getAlertConfig = (matterType) => {
     },
     general: {
       icon: <FolderOutlined />,
-      message: "General Matter Details",
-      description: "All general matter information will be captured in the General Details form after creating this matter.",
+      message: "Other Legal Work",
+      description: "Use this for legal work outside the litigation, corporate, property, retainer and advisory workflows. The shared matter record holds the instruction, parties, status, deadlines, tasks, documents and billing; the follow-up step only classifies the work type.",
     },
   };
   return configs[matterType] || null;

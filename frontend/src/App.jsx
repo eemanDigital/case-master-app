@@ -919,16 +919,6 @@ const router = createBrowserRouter(
                 </Suspense>
               }
             />
-            <Route
-              path=":matterId/edit"
-              element={
-                <Suspense fallback={<PageLoader />}>
-                  <ProtectedStaffRoute>
-                    <GeneralDetails editMode />
-                  </ProtectedStaffRoute>
-                </Suspense>
-              }
-            />
           </Route>
 
           {/* Advisory Matter Management */}

@@ -369,13 +369,10 @@ const modelConfigs = {
   },
 
   GeneralDetail: {
-    searchableFields: ["title", "description"],
+    searchableFields: ["serviceType"],
     filterableFields: [
-      "category",
-      "status",
+      "serviceType",
       "firmId",
-      "startDate",
-      "endDate",
       "includeDeleted",
     ],
     defaultSort: "-createdAt",

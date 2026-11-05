@@ -31,11 +31,6 @@ export const downloadAdvisoryReport = async (matterId, matterNumber) => {
   return downloadPdfReport(`/advisory/${matterId}/report`, filename);
 };
 
-export const downloadGeneralReport = async (matterId, matterNumber) => {
-  const filename = `${matterNumber || "general"}_report_${Date.now()}.pdf`;
-  return downloadPdfReport(`/general/${matterId}/report`, filename);
-};
-
 export const downloadPropertyReport = async (matterId, matterNumber) => {
   const filename = `${matterNumber || "property"}_report_${Date.now()}.pdf`;
   return downloadPdfReport(`/property/${matterId}/report`, filename);

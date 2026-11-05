@@ -1,10 +1,7 @@
 const PaginationServiceFactory = require("../services/PaginationServiceFactory");
 const modelConfigs = require("../config/modelConfigs");
 const Matter = require("../models/matterModel");
-const {
-  RetainerDetail,
-  GeneralDetail,
-} = require("../models/retainerAndGeneralDetailModel");
+const { RetainerDetail } = require("../models/retainerAndGeneralDetailModel");
 const Firm = require("../models/firmModel");
 const catchAsync = require("../utils/catchAsync");
 const AppError = require("../utils/appError");
@@ -1112,82 +1109,6 @@ exports.terminateRetainer = catchAsync(async (req, res, next) => {
     data: {
       retainerDetail,
       matter,
-    },
-  });
-});
-
-// ============================================
-// GENERAL DETAILS MANAGEMENT (Non-Retainer)
-// ============================================
-
-exports.createGeneralDetails = catchAsync(async (req, res, next) => {
-  const { matterId } = req.params;
-  const generalData = req.body;
-
-  // 1. Verify matter exists
-  const matter = await Matter.findOne({
-    _id: matterId,
-    firmId: req.firmId,
-    isDeleted: false,
-  });
-
-  if (!matter) {
-    return next(new AppError("Matter not found", 404));
-  }
-
-  // 2. Check if general details already exist
-  const existingDetail = await GeneralDetail.findOne({
-    matterId,
-    firmId: req.firmId,
-  });
-
-  if (existingDetail) {
-    return next(
-      new AppError("General details already exist for this matter", 400),
-    );
-  }
-
-  // 3. Create general detail
-  const generalDetail = new GeneralDetail({
-    matterId,
-    firmId: req.firmId,
-    createdBy: req.user._id,
-    ...generalData,
-  });
-
-  await generalDetail.save();
-
-  res.status(201).json({
-    status: "success",
-    data: {
-      generalDetail,
-    },
-  });
-});
-
-exports.getGeneralDetails = catchAsync(async (req, res, next) => {
-  const { matterId } = req.params;
-
-  const generalDetail = await GeneralDetail.findOne({
-    matterId,
-    firmId: req.firmId,
-  }).populate({
-    path: "matterId",
-    select: "matterNumber title client accountOfficer",
-    populate: [
-      { path: "client", select: "firstName lastName email phone" },
-      { path: "accountOfficer", select: "firstName lastName email" },
-    ],
-  });
-
-  if (!generalDetail) {
-    return next(new AppError("General details not found", 404));
-  }
-
-  res.status(200).json({
-    status: "success",
-    data: {
-      generalDetail,
     },
   });
 });
