@@ -81,9 +81,9 @@ const DirectorsManager = ({ matterId, directors = [] }) => {
             directorId: editingDirector._id || editingDirector.id,
             data: formattedValues,
           }),
-        );
+        ).unwrap();
       } else {
-        await dispatch(addDirector({ matterId, data: formattedValues }));
+        await dispatch(addDirector({ matterId, data: formattedValues })).unwrap();
       }
       setModalVisible(false);
       form.resetFields();
@@ -94,7 +94,7 @@ const DirectorsManager = ({ matterId, directors = [] }) => {
           : "Director added successfully",
       );
     } catch (error) {
-      message.error("Failed to save director");
+      message.error(error?.message || "Failed to save director");
     } finally {
       setLoading(false);
     }
@@ -103,10 +103,10 @@ const DirectorsManager = ({ matterId, directors = [] }) => {
   // Handle delete
   const handleDelete = async (directorId) => {
     try {
-      await dispatch(removeDirector({ matterId, directorId }));
+      await dispatch(removeDirector({ matterId, directorId })).unwrap();
       message.success("Director removed successfully");
     } catch (error) {
-      message.error("Failed to remove director");
+      message.error(error?.message || "Failed to remove director");
     }
   };
 
@@ -305,9 +305,11 @@ const DirectorsManager = ({ matterId, directors = [] }) => {
           />
         ) : (
           <Table
+            className="corporate-responsive-table"
             columns={columns}
             dataSource={directors}
             rowKey={(record) => record._id || record.id}
+            scroll={{ x: "max-content" }}
             pagination={directors.length > 10 ? { pageSize: 10 } : false}
           />
         )}

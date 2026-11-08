@@ -146,7 +146,7 @@ const AdvisoryStatsGrid = ({ loading = false }) => {
       },
       activeMatters: {
         value: overview.activeAdvisoryMatters || 0,
-        subValue: `${overview.inProgressAdvisoryMatters || 0} in progress`,
+        subValue: `${overview.onHoldAdvisoryMatters || 0} on hold`,
         color: "#3b82f6",
         icon: <SyncOutlined spin />,
         tooltip: "Currently active advisory matters",

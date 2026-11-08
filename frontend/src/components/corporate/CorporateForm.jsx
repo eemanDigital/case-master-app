@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, memo } from "react";
+import { useEffect, useMemo, useCallback, memo } from "react";
 import {
   Form,
   Input,
@@ -23,12 +23,20 @@ import {
   PAYMENT_STRUCTURES,
   CURRENCIES,
   NIGERIAN_STATES,
+  getCorporateLocationDetails,
+  getCorporateTransactionDescription,
+  getCorporateTransactionSections,
   DATE_FORMAT,
 } from "../../utils/corporateConstants";
 import { MATTER_STATUS } from "../../utils/litigationConstants";
 
 const { Option } = Select;
 const { TextArea } = Input;
+
+const toMoney = (amount, currency) => {
+  if (amount === undefined || amount === null || amount === "") return undefined;
+  return { amount, currency: currency || "NGN" };
+};
 
 const MatterContextCard = memo(({ matter }) => {
   const clientName = useMemo(() => {
@@ -109,7 +117,16 @@ const CorporateForm = ({
   matterData = null,
 }) => {
   const [form] = Form.useForm();
-  const [showOtherTransactionType, setShowOtherTransactionType] = useState(false);
+  const selectedTransactionType = Form.useWatch("transactionType", form);
+  const showOtherTransactionType = ["other", "cac_filing"].includes(
+    selectedTransactionType,
+  );
+  const transactionSections = getCorporateTransactionSections(
+    selectedTransactionType,
+  );
+  const transactionDescription = getCorporateTransactionDescription(
+    selectedTransactionType,
+  );
 
   useEffect(() => {
     return () => {
@@ -118,70 +135,114 @@ const CorporateForm = ({
   }, [form]);
 
   const formattedInitialValues = useMemo(() => {
-    if (!initialValues) return { dealValueCurrency: "NGN", authorizedShareCapitalCurrency: "NGN", paidUpCapitalCurrency: "NGN" };
+    if (!initialValues) {
+      return {
+        dealValueCurrency: "NGN",
+        issuedShareCapitalCurrency: "NGN",
+        paidUpCapitalCurrency: "NGN",
+        dueDiligenceRequired: true,
+      };
+    }
     return {
       ...initialValues,
+      ...getCorporateLocationDetails(
+        initialValues.incorporationJurisdiction,
+        initialValues.registeredOfficeState,
+      ),
       registrationDate: initialValues.registrationDate ? dayjs(initialValues.registrationDate) : null,
       expectedClosingDate: initialValues.expectedClosingDate ? dayjs(initialValues.expectedClosingDate) : null,
       actualClosingDate: initialValues.actualClosingDate ? dayjs(initialValues.actualClosingDate) : null,
+      dueDiligenceRequired: initialValues.dueDiligence?.isRequired ?? true,
       dueDiligenceStartDate: initialValues.dueDiligence?.startDate ? dayjs(initialValues.dueDiligence.startDate) : null,
       dueDiligenceCompletionDate: initialValues.dueDiligence?.completionDate ? dayjs(initialValues.dueDiligence.completionDate) : null,
+      dueDiligenceStatus: initialValues.dueDiligence?.status || "not-started",
+      dueDiligenceScope: initialValues.dueDiligence?.scope,
       dealValueAmount: initialValues.dealValue?.amount,
       dealValueCurrency: initialValues.dealValue?.currency || "NGN",
-      authorizedShareCapitalAmount: initialValues.authorizedShareCapital?.amount,
-      authorizedShareCapitalCurrency: initialValues.authorizedShareCapital?.currency || "NGN",
+      issuedShareCapitalAmount: initialValues.issuedShareCapital?.amount,
+      issuedShareCapitalCurrency: initialValues.issuedShareCapital?.currency || "NGN",
       paidUpCapitalAmount: initialValues.paidUpCapital?.amount,
       paidUpCapitalCurrency: initialValues.paidUpCapital?.currency || "NGN",
+      boardSize: initialValues.governanceStructure?.boardSize,
+      boardMeetingFrequency: initialValues.governanceStructure?.boardMeetingFrequency,
+      votingStructure: initialValues.governanceStructure?.votingStructure,
+      specialRights: initialValues.governanceStructure?.specialRights,
+      companySecretary: initialValues.governanceStructure?.companySecretary,
+      governanceCode: initialValues.governanceStructure?.governanceCode,
     };
   }, [initialValues]);
 
   const handleSubmit = useCallback((values) => {
     const formattedValues = {
       transactionType: values.transactionType,
-      otherTransactionType: values.otherTransactionType,
+      otherTransactionType: showOtherTransactionType
+        ? values.otherTransactionType
+        : undefined,
       companyName: values.companyName,
       registrationNumber: values.registrationNumber,
       companyType: values.companyType,
       registrationDate: values.registrationDate ? values.registrationDate.toISOString() : null,
       incorporationJurisdiction: values.incorporationJurisdiction,
-      dealValue: { amount: values.dealValueAmount || 0, currency: values.dealValueCurrency || "NGN" },
-      authorizedShareCapital: { amount: values.authorizedShareCapitalAmount || 0, currency: values.authorizedShareCapitalCurrency || "NGN" },
-      paidUpCapital: { amount: values.paidUpCapitalAmount || 0, currency: values.paidUpCapitalCurrency || "NGN" },
-      paymentStructure: values.paymentStructure,
-      paymentTerms: values.paymentTerms,
-      expectedClosingDate: values.expectedClosingDate ? values.expectedClosingDate.toISOString() : null,
-      actualClosingDate: values.actualClosingDate ? values.actualClosingDate.toISOString() : null,
-      dueDiligence: {
+      registeredOfficeState: values.registeredOfficeState,
+    };
+    if (transactionSections.transactionTerms) {
+      formattedValues.dealValue = toMoney(
+        values.dealValueAmount,
+        values.dealValueCurrency,
+      );
+      formattedValues.paymentStructure = values.paymentStructure;
+      formattedValues.paymentTerms = values.paymentTerms;
+      formattedValues.expectedClosingDate = values.expectedClosingDate
+        ? values.expectedClosingDate.toISOString()
+        : null;
+      formattedValues.actualClosingDate = values.actualClosingDate
+        ? values.actualClosingDate.toISOString()
+        : null;
+    }
+    if (transactionSections.shareCapital) {
+      formattedValues.issuedShareCapital = toMoney(
+        values.issuedShareCapitalAmount,
+        values.issuedShareCapitalCurrency,
+      );
+      formattedValues.paidUpCapital = toMoney(
+        values.paidUpCapitalAmount,
+        values.paidUpCapitalCurrency,
+      );
+    }
+    if (transactionSections.dueDiligence) {
+      formattedValues.dueDiligence = {
         isRequired: values.dueDiligenceRequired !== false,
         startDate: values.dueDiligenceStartDate ? values.dueDiligenceStartDate.toISOString() : null,
         completionDate: values.dueDiligenceCompletionDate ? values.dueDiligenceCompletionDate.toISOString() : null,
         status: values.dueDiligenceStatus || "not-started",
         scope: values.dueDiligenceScope,
-      },
-      governanceStructure: {
+      };
+    }
+    if (transactionSections.governance) {
+      formattedValues.governanceStructure = {
         boardSize: values.boardSize,
         boardMeetingFrequency: values.boardMeetingFrequency,
         votingStructure: values.votingStructure,
         specialRights: values.specialRights,
-      },
-    };
+        companySecretary: values.companySecretary,
+        governanceCode: values.governanceCode,
+      };
+    }
     onSubmit(formattedValues);
-  }, [onSubmit]);
+  }, [onSubmit, showOtherTransactionType, transactionSections]);
 
   const handleTransactionTypeChange = useCallback((value) => {
-    setShowOtherTransactionType(value === "other");
-    if (value !== "other") {
+    if (!["other", "cac_filing"].includes(value)) {
       form.setFieldValue("otherTransactionType", null);
     }
   }, [form]);
 
   const handleReset = useCallback(() => {
     form.resetFields();
-    setShowOtherTransactionType(false);
   }, [form]);
 
   return (
-    <Form form={form} layout="vertical" onFinish={handleSubmit} initialValues={formattedInitialValues} scrollToFirstError className="matter-form-responsive corporate-form">
+    <Form id="corporate-form" form={form} layout="vertical" onFinish={handleSubmit} initialValues={formattedInitialValues} preserve={false} scrollToFirstError className="matter-form-responsive corporate-form">
       {matterData && <MatterContextCard matter={matterData} />}
 
       {/* TRANSACTION INFORMATION */}
@@ -202,12 +263,41 @@ const CorporateForm = ({
 
           {showOtherTransactionType && (
             <Col xs={24} md={12}>
-              <Form.Item name="otherTransactionType" label="Specify Other Transaction Type" rules={[{ required: true, message: "Please specify the transaction type" }]}>
-                <Input placeholder="Enter transaction type" size="large" />
+              <Form.Item
+                name="otherTransactionType"
+                label={
+                  selectedTransactionType === "cac_filing"
+                    ? "CAC Filing / Company Change"
+                    : "Specify Other Transaction Type"
+                }
+                preserve={false}
+                rules={[
+                  {
+                    required: true,
+                    message: "Please specify the filing or transaction type",
+                  },
+                ]}>
+                <Input
+                  placeholder={
+                    selectedTransactionType === "cac_filing"
+                      ? "e.g., annual return or change of directors"
+                      : "Enter transaction type"
+                  }
+                  maxLength={200}
+                  size="large"
+                />
               </Form.Item>
             </Col>
           )}
         </Row>
+        {transactionDescription && (
+          <Alert
+            className="mt-2"
+            type="info"
+            showIcon
+            message={transactionDescription}
+          />
+        )}
       </Card>
 
       {/* COMPANY INFORMATION */}
@@ -217,16 +307,26 @@ const CorporateForm = ({
             <Form.Item
               name="companyName"
               label="Company Name"
-              rules={[{ required: true, message: "Company name is required" }]}>
-              <Input placeholder="Enter company name" size="large" />
+              rules={[
+                { required: true, message: "Company name is required" },
+                { min: 2, max: 200, message: "Company name must be 2 to 200 characters" },
+                {
+                  validator: (_, value) =>
+                    !value || value.trim()
+                      ? Promise.resolve()
+                      : Promise.reject(new Error("Company name cannot be blank")),
+                },
+              ]}>
+              <Input placeholder="Enter registered or proposed name" maxLength={200} size="large" />
             </Form.Item>
           </Col>
 
           <Col xs={24} md={12}>
             <Form.Item
               name="registrationNumber"
-              label="CAC Registration Number">
-              <Input placeholder="e.g., RC123456" size="large" />
+              label="CAC Registration Number"
+              rules={[{ max: 60, message: "Registration number cannot exceed 60 characters" }]}>
+              <Input placeholder="RC, BN or other CAC number" maxLength={60} allowClear size="large" />
             </Form.Item>
           </Col>
 
@@ -260,27 +360,49 @@ const CorporateForm = ({
           <Col xs={24} md={12}>
             <Form.Item
               name="incorporationJurisdiction"
-              label="Incorporation Jurisdiction">
+              label="Country of Incorporation">
+              <Input
+                placeholder="e.g., Nigeria or Ghana"
+                maxLength={100}
+                size="large"
+              />
+            </Form.Item>
+          </Col>
+
+          <Col xs={24} md={12}>
+            <Form.Item name="registeredOfficeState" label="Registered Office State / FCT">
               <Select
-                placeholder="Select jurisdiction"
+                placeholder="Select registered office location"
                 showSearch
                 optionFilterProp="children"
+                allowClear
                 size="large">
-                <Option value="Nigeria">Nigeria</Option>
                 {NIGERIAN_STATES.map((state) => (
                   <Option key={state.value} value={state.label}>
                     {state.label}
                   </Option>
                 ))}
-                <Option value="Foreign">Foreign</Option>
               </Select>
             </Form.Item>
           </Col>
         </Row>
+        <Alert
+          type="info"
+          showIcon
+          message="For Nigerian entities, record the CAC registration number and registered-office location. State is not the incorporation jurisdiction."
+        />
       </Card>
 
-      {/* FINANCIAL INFORMATION */}
-      <Card title="Financial Information" className="mb-6">
+      {(transactionSections.transactionTerms || transactionSections.shareCapital) && (
+      <Card
+        title={
+          transactionSections.transactionTerms
+            ? "Transaction and Financial Information"
+            : "Share Capital"
+        }
+        className="mb-6">
+        {transactionSections.transactionTerms && (
+        <>
         <Divider orientation="left" plain>
           Deal Value
         </Divider>
@@ -293,7 +415,7 @@ const CorporateForm = ({
                 formatter={(value) =>
                   `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
                 }
-                parser={(value) => value.replace(/,/g, "")}
+                parser={(value) => (value || "").replace(/,/g, "")}
                 placeholder="0.00"
                 size="large"
               />
@@ -312,20 +434,24 @@ const CorporateForm = ({
             </Form.Item>
           </Col>
         </Row>
+        </>
+        )}
 
+        {transactionSections.shareCapital && (
+        <>
         <Divider orientation="left" plain>
-          Authorized Share Capital
+          Issued Share Capital
         </Divider>
         <Row gutter={16}>
           <Col xs={24} md={16}>
-            <Form.Item name="authorizedShareCapitalAmount" label="Amount">
+            <Form.Item name="issuedShareCapitalAmount" label="Amount">
               <InputNumber
                 style={{ width: "100%" }}
                 min={0}
                 formatter={(value) =>
                   `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
                 }
-                parser={(value) => value.replace(/,/g, "")}
+                parser={(value) => (value || "").replace(/,/g, "")}
                 placeholder="0.00"
                 size="large"
               />
@@ -333,7 +459,7 @@ const CorporateForm = ({
           </Col>
 
           <Col xs={24} md={8}>
-            <Form.Item name="authorizedShareCapitalCurrency" label="Currency">
+            <Form.Item name="issuedShareCapitalCurrency" label="Currency">
               <Select size="large">
                 {CURRENCIES.map((curr) => (
                   <Option key={curr.value} value={curr.value}>
@@ -357,7 +483,7 @@ const CorporateForm = ({
                 formatter={(value) =>
                   `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
                 }
-                parser={(value) => value.replace(/,/g, "")}
+                parser={(value) => (value || "").replace(/,/g, "")}
                 placeholder="0.00"
                 size="large"
               />
@@ -376,7 +502,11 @@ const CorporateForm = ({
             </Form.Item>
           </Col>
         </Row>
+        </>
+        )}
 
+        {transactionSections.transactionTerms && (
+        <>
         <Divider orientation="left" plain>
           Payment Details
         </Divider>
@@ -407,9 +537,13 @@ const CorporateForm = ({
             </Form.Item>
           </Col>
         </Row>
+        </>
+        )}
       </Card>
+      )}
 
       {/* TIMELINE */}
+      {transactionSections.transactionTerms && (
       <Card title="Transaction Timeline" className="mb-6">
         <Row gutter={16}>
           <Col xs={24} md={12}>
@@ -435,16 +569,18 @@ const CorporateForm = ({
           </Col>
         </Row>
       </Card>
+      )}
 
       {/* DUE DILIGENCE (Optional) */}
+      {transactionSections.dueDiligence && (
       <Card title="Due Diligence (Optional)" className="mb-6">
         <Row gutter={16}>
           <Col xs={24} md={8}>
             <Form.Item
               name="dueDiligenceRequired"
               label="Due Diligence Required"
-              valuePropName="checked">
-              <Select size="large" defaultValue={true}>
+              initialValue={true}>
+              <Select size="large">
                 <Option value={true}>Yes</Option>
                 <Option value={false}>No</Option>
               </Select>
@@ -485,15 +621,23 @@ const CorporateForm = ({
           </Col>
         </Row>
       </Card>
+      )}
 
       {/* GOVERNANCE (Optional) */}
+      {transactionSections.governance && (
       <Card title="Governance Structure (Optional)" className="mb-6">
+        <Alert
+          type="info"
+          showIcon
+          className="mb-4"
+          message="Record governance requirements applicable to this entity and sector; do not assume every company follows the same code."
+        />
         <Row gutter={16}>
           <Col xs={24} md={12}>
             <Form.Item name="boardSize" label="Board Size">
               <InputNumber
                 style={{ width: "100%" }}
-                min={0}
+                min={1}
                 placeholder="Number of board members"
                 size="large"
               />
@@ -517,6 +661,22 @@ const CorporateForm = ({
             </Form.Item>
           </Col>
 
+          <Col xs={24} md={12}>
+            <Form.Item name="companySecretary" label="Company Secretary (if applicable)">
+              <Input maxLength={200} placeholder="Enter name" size="large" />
+            </Form.Item>
+          </Col>
+
+          <Col xs={24} md={12}>
+            <Form.Item name="governanceCode" label="Applicable Governance Code">
+              <Input
+                maxLength={200}
+                placeholder="e.g., NCCG 2018 or sector-specific code"
+                size="large"
+              />
+            </Form.Item>
+          </Col>
+
           <Col xs={24}>
             <Form.Item name="specialRights" label="Special Rights">
               <TextArea
@@ -529,6 +689,7 @@ const CorporateForm = ({
           </Col>
         </Row>
       </Card>
+      )}
 
       {/* FORM ACTIONS */}
       <div className="matter-form-actions mt-6 flex flex-wrap justify-end gap-2 sm:gap-4">

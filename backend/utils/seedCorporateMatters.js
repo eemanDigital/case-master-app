@@ -364,10 +364,13 @@ const buildCorporateDetail = (firm, matter, bp, ctx, i, firmIndex) => {
     registrationNumber,
     companyType: bp.companyType,
     registrationDate: daysAgo(1500 + i * 30),
-    incorporationJurisdiction,
+    incorporationJurisdiction: "Nigeria",
+    registeredOfficeState: incorporationJurisdiction
+      .replace(/ State, Nigeria$/, "")
+      .replace(/, Nigeria$/, ""),
     shareholders,
     directors,
-    authorizedShareCapital: { amount: baseCapital, currency: "NGN" },
+    issuedShareCapital: { amount: baseCapital, currency: "NGN" },
     paidUpCapital: { amount: roundTo(baseCapital * 0.75, 100000), currency: "NGN" },
 
     dealValue: { amount: dealValue, currency: "NGN" },

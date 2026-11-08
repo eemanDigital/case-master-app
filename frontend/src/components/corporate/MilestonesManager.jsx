@@ -355,8 +355,8 @@ const MilestonesManager = ({ matterId, milestones = [] }) => {
 
       {/* View Toggle & Add Button */}
       <Card className="mb-6">
-        <div className="flex justify-between items-center">
-          <Space>
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <Space wrap>
             <Button
               type={viewMode === "table" ? "primary" : "default"}
               onClick={() => setViewMode("table")}>
@@ -400,9 +400,11 @@ const MilestonesManager = ({ matterId, milestones = [] }) => {
         /* Table View */
         <Card title={`Milestones (${milestones.length})`}>
           <Table
+            className="corporate-responsive-table"
             columns={columns}
             dataSource={sortedMilestones}
             rowKey={(record) => record._id || record.id}
+            scroll={{ x: "max-content" }}
             pagination={milestones.length > 10 ? { pageSize: 10 } : false}
           />
         </Card>

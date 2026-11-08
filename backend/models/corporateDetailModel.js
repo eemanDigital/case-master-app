@@ -60,7 +60,7 @@ const shareholderSchema = new mongoose.Schema({
   },
   numberOfShares: {
     type: Number,
-    min: 0,
+    min: 1,
   },
   shareClass: {
     type: String,
@@ -119,6 +119,7 @@ const corporateDetailSchema = new mongoose.Schema(
         values: [
           "merger_acquisition",
           "company_incorporation",
+          "cac_filing",
           "joint_venture",
           "shareholder_agreement",
           "corporate_governance",
@@ -165,6 +166,7 @@ const corporateDetailSchema = new mongoose.Schema(
     registrationNumber: {
       type: String,
       trim: true,
+      maxlength: [60, "Registration number cannot exceed 60 characters"],
       // CAC registration number
     },
 
@@ -173,7 +175,10 @@ const corporateDetailSchema = new mongoose.Schema(
       enum: [
         "private_limited",
         "public_limited",
+        "company_limited_by_guarantee",
         "unlimited",
+        "limited_liability_partnership",
+        "limited_partnership",
         "partnership",
         "sole_proprietorship",
         "incorporated_trustees",
@@ -189,14 +194,31 @@ const corporateDetailSchema = new mongoose.Schema(
     incorporationJurisdiction: {
       type: String,
       trim: true,
-      // Country/state of incorporation
+      // Country of incorporation
+    },
+
+    registeredOfficeState: {
+      type: String,
+      trim: true,
     },
 
     shareholders: [shareholderSchema],
 
     directors: [directorSchema],
 
+    // Retained for older records; new Nigerian matters should use issuedShareCapital.
     authorizedShareCapital: {
+      amount: {
+        type: Number,
+        min: 0,
+      },
+      currency: {
+        type: String,
+        default: "NGN",
+      },
+    },
+
+    issuedShareCapital: {
       amount: {
         type: Number,
         min: 0,
@@ -386,6 +408,16 @@ const corporateDetailSchema = new mongoose.Schema(
         type: String,
         trim: true,
         maxlength: [2000, "Special rights must be less than 2000 characters"],
+      },
+      companySecretary: {
+        type: String,
+        trim: true,
+        maxlength: [200, "Company secretary name must be less than 200 characters"],
+      },
+      governanceCode: {
+        type: String,
+        trim: true,
+        maxlength: [200, "Governance code must be less than 200 characters"],
       },
     },
 

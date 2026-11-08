@@ -322,6 +322,10 @@ const STATUS_MAP = {
     cls: "bg-amber-50 text-amber-700 border-amber-200",
     label: "Pending",
   },
+  "on-hold": {
+    cls: "bg-orange-50 text-orange-700 border-orange-200",
+    label: "On Hold",
+  },
   completed: {
     cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
     label: "Completed",
@@ -330,9 +334,25 @@ const STATUS_MAP = {
     cls: "bg-slate-100 text-slate-600 border-slate-200",
     label: "Closed",
   },
-  cancelled: {
+  archived: {
+    cls: "bg-slate-100 text-slate-600 border-slate-200",
+    label: "Archived",
+  },
+  withdrawn: {
     cls: "bg-red-50 text-red-600 border-red-200",
-    label: "Cancelled",
+    label: "Withdrawn",
+  },
+  settled: {
+    cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    label: "Settled",
+  },
+  won: {
+    cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    label: "Won",
+  },
+  lost: {
+    cls: "bg-red-50 text-red-600 border-red-200",
+    label: "Lost",
   },
 };
 

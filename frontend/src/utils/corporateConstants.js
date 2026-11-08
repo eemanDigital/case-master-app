@@ -2,7 +2,7 @@
 // CORPORATE CONSTANTS
 // ============================================
 
-// Transaction Types (20 types from backend)
+// Transaction types supported by the corporate matter model
 export const TRANSACTION_TYPES = [
   {
     value: "merger_acquisition",
@@ -15,6 +15,12 @@ export const TRANSACTION_TYPES = [
     label: "Company Incorporation",
     icon: "🏢",
     color: "green",
+  },
+  {
+    value: "cac_filing",
+    label: "CAC Filing / Company Changes",
+    icon: "📑",
+    color: "cyan",
   },
   {
     value: "joint_venture",
@@ -112,6 +118,102 @@ export const TRANSACTION_TYPES = [
   { value: "other", label: "Other", icon: "📋", color: "default" },
 ];
 
+const CORPORATE_TRANSACTION_SECTIONS = {
+  shareCapital: [
+    "company_incorporation",
+    "cac_filing",
+    "merger_acquisition",
+    "shareholder_agreement",
+    "securities_offering",
+    "private_equity",
+    "venture_capital",
+    "restructuring",
+    "share_purchase",
+  ],
+  transactionTerms: [
+    "merger_acquisition",
+    "joint_venture",
+    "shareholder_agreement",
+    "securities_offering",
+    "private_equity",
+    "venture_capital",
+    "debt_financing",
+    "restructuring",
+    "insolvency",
+    "share_purchase",
+    "asset_purchase",
+    "divestiture",
+    "partnership_formation",
+    "franchise_agreement",
+    "distribution_agreement",
+    "licensing",
+    "other",
+  ],
+  dueDiligence: [
+    "merger_acquisition",
+    "joint_venture",
+    "securities_offering",
+    "private_equity",
+    "venture_capital",
+    "debt_financing",
+    "restructuring",
+    "insolvency",
+    "share_purchase",
+    "asset_purchase",
+    "divestiture",
+  ],
+  governance: [
+    "company_incorporation",
+    "cac_filing",
+    "merger_acquisition",
+    "joint_venture",
+    "shareholder_agreement",
+    "corporate_governance",
+    "securities_offering",
+    "private_equity",
+    "venture_capital",
+    "restructuring",
+    "corporate_compliance",
+    "board_advisory",
+  ],
+};
+
+const CORPORATE_TRANSACTION_DESCRIPTIONS = {
+  merger_acquisition: "Capture the target or parties, deal terms, due diligence and closing timeline.",
+  company_incorporation: "Record the proposed or registered entity, CAC details, share capital and initial governance.",
+  cac_filing: "Specify the CAC filing or company change, such as annual returns, a director change or a registered-office update.",
+  joint_venture: "Capture the venture parties, contribution and governance terms, due diligence and completion milestones.",
+  shareholder_agreement: "Record the company, ownership structure, shareholder rights and relevant funding or transfer terms.",
+  corporate_governance: "Focus on the board, company secretary and governance code applicable to the company or sector.",
+  securities_offering: "Capture the issuer, share capital, offer terms, regulatory approvals and due diligence.",
+  private_equity: "Record the investment company, ownership, deal terms, due diligence and governance arrangements.",
+  venture_capital: "Record the company, investment terms, ownership, due diligence and investor rights.",
+  debt_financing: "Capture the borrower, facility terms, conditions precedent and any required approvals.",
+  restructuring: "Record the company, restructuring steps, affected capital, due diligence and completion obligations.",
+  insolvency: "Capture the entity, insolvency process, key parties, due diligence and critical deadlines.",
+  corporate_compliance: "Focus on the company, applicable compliance obligations and any sector-specific governance requirements.",
+  board_advisory: "Focus on board composition, company secretary and the governance advice being provided.",
+  share_purchase: "Capture the company, shares being transferred, price, due diligence and completion timeline.",
+  asset_purchase: "Capture the parties, assets, price, due diligence and transfer milestones.",
+  divestiture: "Record the assets or business being disposed of, transaction terms, approvals and closing steps.",
+  partnership_formation: "Capture the proposed partners, contributions, sharing arrangements and formation milestones.",
+  franchise_agreement: "Record the parties, commercial terms, duration and key obligations.",
+  distribution_agreement: "Record the parties, territory, commercial terms and key obligations.",
+  licensing: "Record the parties, licensed rights, commercial terms, duration and approvals where applicable.",
+  other: "Describe the corporate transaction and complete only the sections that apply.",
+};
+
+export const getCorporateTransactionSections = (transactionType) =>
+  Object.fromEntries(
+    Object.entries(CORPORATE_TRANSACTION_SECTIONS).map(([section, types]) => [
+      section,
+      types.includes(transactionType),
+    ]),
+  );
+
+export const getCorporateTransactionDescription = (transactionType) =>
+  CORPORATE_TRANSACTION_DESCRIPTIONS[transactionType] || "";
+
 // Entity Types
 export const ENTITY_TYPES = [
   { value: "company", label: "Company", icon: "🏢" },
@@ -121,15 +223,30 @@ export const ENTITY_TYPES = [
   { value: "government", label: "Government Entity", icon: "🏛️" },
 ];
 
-// Company Types (8 types from backend)
+// Company and registered-entity forms, including legacy values
 export const COMPANY_TYPES = [
   {
     value: "private_limited",
-    label: "Private Limited Company",
-    short: "Pvt Ltd",
+    label: "Private Company Limited by Shares",
+    short: "Private Ltd",
   },
-  { value: "public_limited", label: "Public Limited Company", short: "PLC" },
+  { value: "public_limited", label: "Public Company Limited by Shares", short: "PLC" },
+  {
+    value: "company_limited_by_guarantee",
+    label: "Company Limited by Guarantee",
+    short: "Company Limited by Guarantee",
+  },
   { value: "unlimited", label: "Unlimited Company", short: "Unlimited" },
+  {
+    value: "limited_liability_partnership",
+    label: "Limited Liability Partnership",
+    short: "LLP",
+  },
+  {
+    value: "limited_partnership",
+    label: "Limited Partnership",
+    short: "LP",
+  },
   { value: "partnership", label: "Partnership", short: "Partnership" },
   {
     value: "sole_proprietorship",
@@ -185,6 +302,11 @@ export const REGULATORY_AUTHORITIES = [
     short: "SEC",
   },
   { value: "CAC", label: "Corporate Affairs Commission (CAC)", short: "CAC" },
+  {
+    value: "FRCN",
+    label: "Financial Reporting Council of Nigeria (FRCN)",
+    short: "FRCN",
+  },
   {
     value: "FCCPC",
     label: "Federal Competition & Consumer Protection Commission",
@@ -296,7 +418,7 @@ export const OPINION_TYPES = [
   "Other",
 ];
 
-// Nigerian States (for jurisdiction)
+// Nigerian States and FCT (for registered-office location)
 export const NIGERIAN_STATES = [
   { value: "abia", label: "Abia" },
   { value: "adamawa", label: "Adamawa" },
@@ -336,6 +458,27 @@ export const NIGERIAN_STATES = [
   { value: "yobe", label: "Yobe" },
   { value: "zamfara", label: "Zamfara" },
 ];
+
+export const getCorporateLocationDetails = (
+  incorporationJurisdiction,
+  registeredOfficeState,
+) => {
+  const legacyStateName = incorporationJurisdiction
+    ?.replace(/ State, Nigeria$/i, "")
+    .replace(/, Nigeria$/i, "")
+    .trim()
+    .toLowerCase();
+  const legacyState = NIGERIAN_STATES.find(
+    (state) => state.label.toLowerCase() === legacyStateName,
+  );
+
+  return {
+    incorporationJurisdiction: legacyState
+      ? "Nigeria"
+      : incorporationJurisdiction,
+    registeredOfficeState: registeredOfficeState || legacyState?.label,
+  };
+};
 
 // Common Currencies
 export const CURRENCIES = [

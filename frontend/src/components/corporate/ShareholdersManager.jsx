@@ -86,12 +86,6 @@ const ShareholdersManager = ({ matterId, shareholders = [] }) => {
     }
     setModalVisible(true);
   };
-  console.log("Editing shareholder:", editingShareholder);
-  console.log(
-    "Shareholder ID:",
-    editingShareholder?._id || editingShareholder?.id,
-  );
-  console.log("Matter ID:", matterId);
   // Handle form submission
   const handleSubmit = async (values) => {
     setLoading(true);
@@ -103,15 +97,20 @@ const ShareholdersManager = ({ matterId, shareholders = [] }) => {
             shareholderId: editingShareholder._id || editingShareholder.id,
             data: values,
           }),
-        );
+        ).unwrap();
       } else {
-        await dispatch(addShareholder({ matterId, data: values }));
+        await dispatch(addShareholder({ matterId, data: values })).unwrap();
       }
       setModalVisible(false);
       form.resetFields();
       setEditingShareholder(null);
+      message.success(
+        editingShareholder
+          ? "Shareholder updated successfully"
+          : "Shareholder added successfully",
+      );
     } catch (error) {
-      message.error("Failed to save shareholder");
+      message.error(error?.message || "Failed to save shareholder");
     } finally {
       setLoading(false);
     }
@@ -120,10 +119,10 @@ const ShareholdersManager = ({ matterId, shareholders = [] }) => {
   // Handle delete
   const handleDelete = async (shareholderId) => {
     try {
-      await dispatch(removeShareholder({ matterId, shareholderId }));
+      await dispatch(removeShareholder({ matterId, shareholderId })).unwrap();
       message.success("Shareholder removed successfully");
     } catch (error) {
-      message.error("Failed to remove shareholder");
+      message.error(error?.message || "Failed to remove shareholder");
     }
   };
 
@@ -239,7 +238,7 @@ const ShareholdersManager = ({ matterId, shareholders = [] }) => {
         {/* Pie Chart */}
         <Col xs={24} lg={12}>
           <Card title="Ownership Distribution">
-            <div style={{ height: 300 }}>
+            <div className="corporate-ownership-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -283,9 +282,11 @@ const ShareholdersManager = ({ matterId, shareholders = [] }) => {
               </div>
             }>
             <Table
+              className="corporate-responsive-table"
               columns={columns}
               dataSource={shareholders}
               rowKey={(record) => record._id || record.id}
+              scroll={{ x: "max-content" }}
               pagination={shareholders.length > 10 ? { pageSize: 10 } : false}
               locale={{ emptyText: "No shareholders added yet" }}
             />
@@ -315,9 +316,15 @@ const ShareholdersManager = ({ matterId, shareholders = [] }) => {
             label="Number of Shares"
             rules={[
               { required: true, message: "Please enter number of shares" },
+              {
+                type: "number",
+                min: 1,
+                message: "Number of shares must be at least one",
+              },
             ]}>
             <InputNumber
-              min={0}
+              min={1}
+              precision={0}
               style={{ width: "100%" }}
               placeholder="Enter number of shares"
             />

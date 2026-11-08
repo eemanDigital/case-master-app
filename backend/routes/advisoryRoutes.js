@@ -1,11 +1,13 @@
 const express = require("express");
 const advisoryController = require("../controllers/advisoryController");
 const { protect, restrictTo } = require("../controllers/authController");
+const { auditMiddleware } = require("../middleware/auditMiddleware");
 
 const advisoryRouter = express.Router();
 
 // Protect all routes
 advisoryRouter.use(protect);
+advisoryRouter.use(auditMiddleware);
 
 // Advisory matters listing & search
 advisoryRouter.get("/", advisoryController.getAllAdvisoryMatters);

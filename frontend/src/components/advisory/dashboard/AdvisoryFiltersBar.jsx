@@ -39,13 +39,14 @@ const AdvisoryFiltersBar = ({
   useEffect(() => {
     const timer = setTimeout(() => {
       if (localSearch !== filters.search) {
-        dispatch(setFilters({ search: localSearch, page: 1 }));
-        dispatch(fetchAllAdvisoryMatters({ search: localSearch, page: 1 }));
+        const nextFilters = { ...filters, search: localSearch, page: 1 };
+        dispatch(setFilters(nextFilters));
+        dispatch(fetchAllAdvisoryMatters(nextFilters));
       }
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [localSearch, dispatch, filters.search]);
+  }, [localSearch, dispatch, filters]);
 
   const handleSearchChange = (e) => {
     const value = e.target.value;
@@ -55,18 +56,20 @@ const AdvisoryFiltersBar = ({
 
   const handleFilterChange = useCallback(
     (key, value) => {
-      dispatch(setFilters({ [key]: value, page: 1 }));
-      dispatch(fetchAllAdvisoryMatters({ [key]: value, page: 1 }));
+      const nextFilters = { ...filters, [key]: value, page: 1 };
+      dispatch(setFilters(nextFilters));
+      dispatch(fetchAllAdvisoryMatters(nextFilters));
     },
-    [dispatch],
+    [dispatch, filters],
   );
 
   const handleClearSearch = useCallback(() => {
     setLocalSearch("");
     onSearchChange("");
-    dispatch(setFilters({ search: "", page: 1 }));
-    dispatch(fetchAllAdvisoryMatters({ search: "", page: 1 }));
-  }, [dispatch, onSearchChange]);
+    const nextFilters = { ...filters, search: "", page: 1 };
+    dispatch(setFilters(nextFilters));
+    dispatch(fetchAllAdvisoryMatters(nextFilters));
+  }, [dispatch, filters, onSearchChange]);
 
   const handleReset = useCallback(() => {
     dispatch(resetFilters());
@@ -78,13 +81,14 @@ const AdvisoryFiltersBar = ({
   const handleSortToggle = useCallback(() => {
     const newOrder = sortOrder === "descend" ? "ascend" : "descend";
     setSortOrder(newOrder);
-    dispatch(
-      setFilters({
-        sort: newOrder === "descend" ? "-dateOpened" : "dateOpened",
-      }),
-    );
-    dispatch(fetchAllAdvisoryMatters());
-  }, [dispatch, sortOrder]);
+    const nextFilters = {
+      ...filters,
+      sort: newOrder === "descend" ? "-dateOpened" : "dateOpened",
+      page: 1,
+    };
+    dispatch(setFilters(nextFilters));
+    dispatch(fetchAllAdvisoryMatters(nextFilters));
+  }, [dispatch, filters, sortOrder]);
 
   // Count active filters
   const activeFilterCount = [
@@ -92,6 +96,7 @@ const AdvisoryFiltersBar = ({
     filters.advisoryType,
     filters.priority,
     filters.billingType,
+    filters.hasDetail,
   ].filter(Boolean).length;
 
   return (

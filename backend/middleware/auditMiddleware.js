@@ -15,6 +15,8 @@ const getActionFromMethod = (method) => {
 const getResourceFromPath = (path) => {
   const pathMap = {
     "/users": "USER",
+    "/advisory": "MATTER",
+    "/advisory-matters": "MATTER",
     "/matters": "MATTER",
     "/tasks": "TASK",
     "/invoices": "INVOICE",
@@ -52,7 +54,8 @@ const auditMiddleware = (req, res, next) => {
         const resource = getResourceFromPath(req.originalUrl);
         const action = getActionFromMethod(req.method);
         
-        const resourceId = req.params.id || 
+        const resourceId = req.params.id ||
+                          req.params.matterId ||
                           req.body?._id || 
                           (body && typeof body === 'string' ? JSON.parse(body)?._id : null);
         

@@ -23,6 +23,7 @@ const CreateCorporate = () => {
       const returnPath = `/dashboard/matters/corporate/:matterId/create`;
       navigate(
         `/dashboard/matters/create?type=corporate&returnTo=${encodeURIComponent(returnPath)}`,
+        { replace: true },
       );
       return;
     }

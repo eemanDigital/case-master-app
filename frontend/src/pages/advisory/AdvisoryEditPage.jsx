@@ -25,27 +25,14 @@ const AdvisoryEditPage = () => {
   const detail = useSelector((state) => state.advisory.currentDetail);
   const firmId = useSelector((state) => state.auth.user?.firmId);
 
-  console.log(loading);
-
   useEffect(() => {
     dispatch(fetchAdvisoryDetails(matterId));
   }, [dispatch, matterId]);
 
   const handleSubmit = async (values) => {
-    try {
-      const result = await dispatch(
-        updateAdvisoryDetails({ matterId, data: values }),
-      );
-
-      if (result.meta.requestStatus === "fulfilled") {
-        message.success("Advisory updated successfully");
-        navigate(`/dashboard/matters/advisory/${matterId}/details`);
-      } else {
-        message.error("Failed to update advisory");
-      }
-    } catch (error) {
-      message.error("Error updating advisory");
-    }
+    await dispatch(updateAdvisoryDetails({ matterId, data: values })).unwrap();
+    message.success("Advisory updated successfully");
+    navigate(`/dashboard/matters/advisory/${matterId}/details`);
   };
 
   if (loading && !detail) {

@@ -220,17 +220,20 @@ html(lang="en")
                 .info-label Registration Date
                 .info-value #{corporateDetails.registrationDate ? new Date(corporateDetails.registrationDate).toLocaleDateString('en-GB') : 'N/A'}
               .info-row
-                .info-label Incorporation Jurisdiction
+                .info-label Country of Incorporation
                 .info-value #{corporateDetails.incorporationJurisdiction || 'N/A'}
+              .info-row
+                .info-label Registered Office State / FCT
+                .info-value #{corporateDetails.registeredOfficeState || 'N/A'}
             
             .info-card
               .info-card-title Transaction Information
               .info-row
                 .info-label Transaction Type
                 .info-value #{corporateDetails.transactionType ? titleCase(corporateDetails.transactionType) : 'N/A'}
-              if corporateDetails.transactionType === 'other' && corporateDetails.otherTransactionType
+              if (corporateDetails.transactionType === 'other' || corporateDetails.transactionType === 'cac_filing') && corporateDetails.otherTransactionType
                 .info-row
-                  .info-label Other Type
+                  .info-label Transaction / Filing Detail
                   .info-value #{corporateDetails.otherTransactionType}
               .info-row
                 .info-label Expected Closing Date
@@ -312,11 +315,15 @@ html(lang="en")
             .info-card
               .info-card-title Share Capital
               .info-row
-                .info-label Authorized Capital
-                .info-value #{corporateDetails.authorizedShareCapital && corporateDetails.authorizedShareCapital.amount ? naira(corporateDetails.authorizedShareCapital.amount) : 'N/A'}
+                .info-label Issued Share Capital
+                .info-value #{corporateDetails.issuedShareCapital && corporateDetails.issuedShareCapital.amount !== undefined && corporateDetails.issuedShareCapital.amount !== null ? naira(corporateDetails.issuedShareCapital.amount) : 'N/A'}
+              if corporateDetails.authorizedShareCapital && corporateDetails.authorizedShareCapital.amount !== undefined
+                .info-row
+                  .info-label Legacy Authorised Share Capital
+                  .info-value #{naira(corporateDetails.authorizedShareCapital.amount)}
               .info-row
-                .info-label Paid Up Capital
-                .info-value #{corporateDetails.paidUpCapital && corporateDetails.paidUpCapital.amount ? naira(corporateDetails.paidUpCapital.amount) : 'N/A'}
+                .info-label Paid-Up Share Capital
+                .info-value #{corporateDetails.paidUpCapital && corporateDetails.paidUpCapital.amount !== undefined && corporateDetails.paidUpCapital.amount !== null ? naira(corporateDetails.paidUpCapital.amount) : 'N/A'}
           
           .info-grid-2
             .info-card
@@ -454,11 +461,11 @@ html(lang="en")
                 .summary-label Deal Value
                 .summary-value #{naira(dealValueAmount)}
               .summary-item
-                .summary-label Authorized Capital
-                .summary-value #{corporateDetails.authorizedShareCapital && corporateDetails.authorizedShareCapital.amount ? naira(corporateDetails.authorizedShareCapital.amount) : 'N/A'}
+                .summary-label Issued Share Capital
+                .summary-value #{corporateDetails.issuedShareCapital && corporateDetails.issuedShareCapital.amount !== undefined && corporateDetails.issuedShareCapital.amount !== null ? naira(corporateDetails.issuedShareCapital.amount) : 'N/A'}
               .summary-item
-                .summary-label Paid Up Capital
-                .summary-value #{corporateDetails.paidUpCapital && corporateDetails.paidUpCapital.amount ? naira(corporateDetails.paidUpCapital.amount) : 'N/A'}
+                .summary-label Paid-Up Share Capital
+                .summary-value #{corporateDetails.paidUpCapital && corporateDetails.paidUpCapital.amount !== undefined && corporateDetails.paidUpCapital.amount !== null ? naira(corporateDetails.paidUpCapital.amount) : 'N/A'}
       
       .signature-block
         .signature-section

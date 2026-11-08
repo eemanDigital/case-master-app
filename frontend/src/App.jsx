@@ -768,6 +768,16 @@ const router = createBrowserRouter(
               }
             />
             <Route
+              path="create"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <ProtectedStaffRoute>
+                    <CreateCorporateMatter />
+                  </ProtectedStaffRoute>
+                </Suspense>
+              }
+            />
+            <Route
               path=":matterId/create"
               element={
                 <Suspense fallback={<PageLoader />}>

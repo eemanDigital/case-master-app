@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Row, Col, Select, DatePicker, Tag, Button, Input, Alert, Modal } from "antd";
+import { Row, Col, Select, DatePicker, Tag, Button, Input, Alert } from "antd";
 import {
   PlusOutlined,
   BarChartOutlined,
   FileTextOutlined,
   DollarOutlined,
-  DownloadOutlined,
   SyncOutlined,
   AlertOutlined,
 } from "@ant-design/icons";
@@ -120,14 +119,10 @@ const CorporateList = () => {
   };
 
   const handleCreateNew = () => {
-    navigate("/dashboard/matters/corporate/create");
-  };
-
-  const handleExport = () => {
-    Modal.info({
-      title: "Export Corporate Matters",
-      content: "Export feature will be implemented soon.",
-    });
+    const returnPath = "/dashboard/matters/corporate/:matterId/create";
+    navigate(
+      `/dashboard/matters/create?type=corporate&returnTo=${encodeURIComponent(returnPath)}`,
+    );
   };
 
   const columns = [
@@ -276,9 +271,6 @@ const CorporateList = () => {
         count={pagination.total}
         actions={
           <>
-            <Button icon={<DownloadOutlined />} onClick={handleExport}>
-              Export
-            </Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={handleCreateNew}>
               New Corporate Matter
             </Button>

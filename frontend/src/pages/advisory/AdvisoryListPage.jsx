@@ -61,6 +61,7 @@ import {
 
 import {
   ADVISORY_LOADING_KEYS,
+  ADVISORY_PAGINATION_DEFAULTS,
   ADVISORY_TYPE_LABELS,
   ADVISORY_STATUS,
   ADVISORY_STATUS_OPTIONS,
@@ -92,6 +93,14 @@ const STATUS_CONFIG = {
     text: "text-amber-700",
     border: "border-amber-200",
   },
+  "on-hold": {
+    color: "warning",
+    icon: <ClockCircleOutlined />,
+    label: "On Hold",
+    bg: "bg-orange-50",
+    text: "text-orange-700",
+    border: "border-orange-200",
+  },
   closed: {
     color: "default",
     icon: <CloseCircleOutlined />,
@@ -108,10 +117,42 @@ const STATUS_CONFIG = {
     text: "text-emerald-700",
     border: "border-emerald-200",
   },
-  cancelled: {
+  archived: {
     color: "error",
     icon: <ExclamationCircleOutlined />,
-    label: "Cancelled",
+    label: "Archived",
+    bg: "bg-slate-50",
+    text: "text-slate-600",
+    border: "border-slate-200",
+  },
+  withdrawn: {
+    color: "error",
+    icon: <ExclamationCircleOutlined />,
+    label: "Withdrawn",
+    bg: "bg-red-50",
+    text: "text-red-700",
+    border: "border-red-200",
+  },
+  settled: {
+    color: "success",
+    icon: <CheckCircleOutlined />,
+    label: "Settled",
+    bg: "bg-emerald-50",
+    text: "text-emerald-700",
+    border: "border-emerald-200",
+  },
+  won: {
+    color: "success",
+    icon: <CheckCircleOutlined />,
+    label: "Won",
+    bg: "bg-emerald-50",
+    text: "text-emerald-700",
+    border: "border-emerald-200",
+  },
+  lost: {
+    color: "error",
+    icon: <ExclamationCircleOutlined />,
+    label: "Lost",
     bg: "bg-red-50",
     text: "text-red-700",
     border: "border-red-200",
@@ -365,33 +406,58 @@ const AdvisoryListPage = () => {
     setSearchText("");
     dispatch(resetFilters());
     doFetch({
-      page: 1,
+      page: ADVISORY_PAGINATION_DEFAULTS.PAGE,
+      limit: ADVISORY_PAGINATION_DEFAULTS.LIMIT,
+      sort: ADVISORY_PAGINATION_DEFAULTS.SORT,
       search: "",
       status: "",
       advisoryType: "",
       industry: "",
+      priority: "",
+      billingType: "",
+      hasDetail: "",
+      includeDeleted: false,
+      onlyDeleted: false,
     });
   };
 
   const handleBulkStatusChange = async (status) => {
     if (!selectedRowKeys.length) return;
-    await dispatch(
-      bulkUpdateAdvisoryMatters({
-        matterIds: selectedRowKeys,
-        updates: { status },
-      }),
-    );
-    message.success(
-      `${selectedRowKeys.length} matter(s) updated to "${status}"`,
-    );
-    setSelectedRowKeys([]);
-    doFetch();
+    try {
+      await dispatch(
+        bulkUpdateAdvisoryMatters({
+          matterIds: selectedRowKeys,
+          updates: { status },
+        }),
+      ).unwrap();
+      message.success(
+        `${selectedRowKeys.length} matter(s) updated to "${status}"`,
+      );
+      setSelectedRowKeys([]);
+      doFetch();
+    } catch (error) {
+      message.error(
+        typeof error === "string"
+          ? error
+          : error?.message || "Unable to update advisory matters",
+      );
+    }
   };
 
   const handleDelete = async (matterId) => {
-    await dispatch(deleteAdvisoryDetails(matterId));
-    message.success("Advisory deleted");
-    doFetch();
+    try {
+      await dispatch(
+        deleteAdvisoryDetails({ matterId, deletionType: "soft" }),
+      ).unwrap();
+      message.success("Advisory deleted");
+      doFetch();
+    } catch (error) {
+      message.error(
+        typeof error === "string"
+          ? error
+          : error?.message || "Unable to delete advisory",
+      );
+    }
   };
 
   // ── Columns ───────────────────────────────────────────────────────────────

@@ -16,6 +16,21 @@ const matterPaginationService = PaginationServiceFactory.createService(
   modelConfigs.Matter,
 );
 
+const getCorporateDetailPayload = (payload) => {
+  const data = { ...payload };
+  [
+    "_id",
+    "matterId",
+    "firmId",
+    "createdBy",
+    "lastModifiedBy",
+    "isDeleted",
+    "deletedAt",
+    "deletedBy",
+  ].forEach((field) => delete data[field]);
+  return data;
+};
+
 const corporateDetailPaginationService = PaginationServiceFactory.createService(
   CorporateDetail,
   modelConfigs.CorporateDetail,
@@ -164,11 +179,7 @@ exports.searchCorporateMatters = catchAsync(async (req, res, next) => {
  */
 exports.createCorporateDetails = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const corporateData = req.body;
-
-  // Start transaction
-  // const session = await Matter.startSession();
-  // session.startTransaction();
+  const corporateData = getCorporateDetailPayload(req.body);
 
   try {
     // 1. Verify matter exists and is corporate type
@@ -178,17 +189,11 @@ exports.createCorporateDetails = catchAsync(async (req, res, next) => {
       isDeleted: false,
     });
 
-    // .session(session);
-
     if (!matter) {
-      await session.abortTransaction();
-      session.endSession();
       return next(new AppError("Matter not found", 404));
     }
 
     if (matter.matterType !== "corporate") {
-      await session.abortTransaction();
-      session.endSession();
       return next(new AppError("Matter is not a corporate matter", 400));
     }
 
@@ -197,11 +202,7 @@ exports.createCorporateDetails = catchAsync(async (req, res, next) => {
       matterId,
       firmId: req.firmId,
     });
-    // .session(session);
-
     if (existingDetail) {
-      // await session.abortTransaction();
-      // session.endSession();
       return next(
         new AppError("Corporate details already exist for this matter", 400),
       );
@@ -209,22 +210,17 @@ exports.createCorporateDetails = catchAsync(async (req, res, next) => {
 
     // 3. Create corporate detail
     const corporateDetail = new CorporateDetail({
+      ...corporateData,
       matterId,
       firmId: req.firmId,
       createdBy: req.user._id,
-      ...corporateData,
     });
 
-    // await corporateDetail.save({ session });
     await corporateDetail.save();
 
     // 4. Update matter to link corporate detail
     matter.corporateDetail = corporateDetail._id;
-    // await matter.save({ session });
     await matter.save();
-
-    // await session.commitTransaction();
-    // session.endSession();
 
     // Populate and return
     const populatedDetail = await CorporateDetail.findById(
@@ -245,8 +241,6 @@ exports.createCorporateDetails = catchAsync(async (req, res, next) => {
       },
     });
   } catch (error) {
-    // await session.abortTransaction();
-    // session.endSession();
     return next(error);
   }
 });
@@ -299,7 +293,7 @@ exports.getCorporateDetails = catchAsync(async (req, res, next) => {
  */
 exports.updateCorporateDetails = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const updateData = req.body;
+  const updateData = getCorporateDetailPayload(req.body);
 
   const corporateDetail = await CorporateDetail.findOneAndUpdate(
     { matterId, firmId: req.firmId },
@@ -1674,6 +1668,7 @@ const buildFirmQuery = (req, additionalFilters = {}) => {
 const TX_TYPE_LABELS = {
   merger_acquisition: "Merger & Acquisition",
   company_incorporation: "Company Incorporation",
+  cac_filing: "CAC Filing / Company Changes",
   joint_venture: "Joint Venture",
   shareholder_agreement: "Shareholder Agreement",
   corporate_governance: "Corporate Governance",
@@ -1696,9 +1691,12 @@ const TX_TYPE_LABELS = {
 };
 
 const COMPANY_TYPE_LABELS = {
-  private_limited: "Private Limited Company",
-  public_limited: "Public Limited Company",
+  private_limited: "Private Company Limited by Shares",
+  public_limited: "Public Company Limited by Shares",
+  company_limited_by_guarantee: "Company Limited by Guarantee",
   unlimited: "Unlimited Company",
+  limited_liability_partnership: "Limited Liability Partnership",
+  limited_partnership: "Limited Partnership",
   partnership: "Partnership",
   sole_proprietorship: "Sole Proprietorship",
   incorporated_trustees: "Incorporated Trustees",
@@ -1931,13 +1929,18 @@ exports.generateCorporateReportPdf = catchAsync(async (req, res, next) => {
       { label: "Registration Number", value: d.registrationNumber || "—" },
       { label: "Company Type", value: labelOf(COMPANY_TYPE_LABELS, d.companyType) },
       { label: "Registration Date", value: fmtDate(d.registrationDate) },
-      { label: "Incorporation Jurisdiction", value: d.incorporationJurisdiction || "—" },
+      { label: "Country of Incorporation", value: d.incorporationJurisdiction || "—" },
+      { label: "Registered Office State / FCT", value: d.registeredOfficeState || "—" },
       { label: "Shareholders", value: String((d.shareholders || []).length) },
       {
-        label: "Authorized Share Capital",
+        label: "Issued Share Capital",
+        value: fmtMoney(d.issuedShareCapital),
+      },
+      {
+        label: "Legacy Authorised Share Capital",
         value: fmtMoney(d.authorizedShareCapital),
       },
-      { label: "Paid-Up Capital", value: fmtMoney(d.paidUpCapital) },
+      { label: "Paid-Up Share Capital", value: fmtMoney(d.paidUpCapital) },
     ],
     { cols: 2 },
   );

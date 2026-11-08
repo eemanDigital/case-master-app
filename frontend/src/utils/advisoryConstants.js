@@ -37,19 +37,29 @@ export const ADVISORY_TYPE_OPTIONS = Object.entries(ADVISORY_TYPE_LABELS).map(
 
 // ── Matter / Advisory Status ──────────────────────────────────
 export const ADVISORY_STATUS = {
-  PENDING: "pending",
   ACTIVE: "active",
-  IN_PROGRESS: "in-progress",
+  PENDING: "pending",
+  ON_HOLD: "on-hold",
   COMPLETED: "completed",
-  CANCELLED: "cancelled",
+  CLOSED: "closed",
+  ARCHIVED: "archived",
+  SETTLED: "settled",
+  WITHDRAWN: "withdrawn",
+  WON: "won",
+  LOST: "lost",
 };
 
 export const ADVISORY_STATUS_LABELS = {
-  [ADVISORY_STATUS.PENDING]: "Pending",
   [ADVISORY_STATUS.ACTIVE]: "Active",
-  [ADVISORY_STATUS.IN_PROGRESS]: "In Progress",
+  [ADVISORY_STATUS.PENDING]: "Pending",
+  [ADVISORY_STATUS.ON_HOLD]: "On Hold",
   [ADVISORY_STATUS.COMPLETED]: "Completed",
-  [ADVISORY_STATUS.CANCELLED]: "Cancelled",
+  [ADVISORY_STATUS.CLOSED]: "Closed",
+  [ADVISORY_STATUS.ARCHIVED]: "Archived",
+  [ADVISORY_STATUS.SETTLED]: "Settled",
+  [ADVISORY_STATUS.WITHDRAWN]: "Withdrawn",
+  [ADVISORY_STATUS.WON]: "Won",
+  [ADVISORY_STATUS.LOST]: "Lost",
 };
 
 export const ADVISORY_STATUS_OPTIONS = Object.entries(

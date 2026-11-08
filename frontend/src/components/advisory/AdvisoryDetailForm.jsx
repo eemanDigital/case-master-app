@@ -4,7 +4,6 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
-  useRef,
 } from "react";
 import { Form, Input, Select, DatePicker, Button, Card, Row, Col, Typography, Divider, Space, Tabs, message, Tooltip, Badge, Tag } from "antd";
 import {
@@ -21,7 +20,6 @@ import {
   LeftOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import { debounce } from "lodash";
 
 // Components
 import TagInput from "./TagInput";
@@ -93,6 +91,19 @@ const PRECEDENTS_FIELDS = [
     span: 12,
     placeholder: "Full citation reference",
     emptyText: "No citation specified",
+  },
+  {
+    key: "jurisdiction",
+    label: "Jurisdiction",
+    type: "text",
+    span: 12,
+    placeholder: "e.g. Supreme Court of Nigeria",
+  },
+  {
+    key: "checkedAt",
+    label: "Last checked",
+    type: "date",
+    span: 12,
   },
   {
     key: "summary",
@@ -239,6 +250,13 @@ const COMPLIANCE_FIELDS = [
     type: "date",
     span: 8,
   },
+  {
+    key: "authority",
+    label: "Authority / Source",
+    type: "text",
+    span: 12,
+    placeholder: "e.g. CBN, FCCPC, statute or regulation",
+  },
   // Schema field: notes (was missing from original form)
   {
     key: "notes",
@@ -290,6 +308,8 @@ const DEFAULT_FINDING = { finding: "", source: "", relevance: "" };
 const DEFAULT_PRECEDENT = {
   caseName: "",
   citation: "",
+  jurisdiction: "",
+  checkedAt: null,
   summary: "",
   relevance: "",
 };
@@ -310,6 +330,7 @@ const DEFAULT_COMPLIANCE = {
   requirement: "",
   status: "compliant",
   notes: "",
+  authority: "",
   dueDate: null,
 };
 const DEFAULT_RISK = {
@@ -335,8 +356,6 @@ const AdvisoryDetailForm = ({
   onSubmit,
   loading = false,
   mode = "create",
-  matterId,
-  firmId,
   matterData,
 }) => {
   const [form] = Form.useForm();
@@ -345,12 +364,6 @@ const AdvisoryDetailForm = ({
     initialData?.advisoryType || "legal_opinion",
   );
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-
-  const debouncedSubmitRef = useRef(
-    debounce((transformedValues) => {
-      onSubmit(transformedValues);
-    }, 500),
-  );
 
   // Initialise form with existing data
   useEffect(() => {
@@ -386,50 +399,43 @@ const AdvisoryDetailForm = ({
   }, []);
 
   const handleSubmit = useCallback(async () => {
+    let values;
     try {
-      // Validate visible fields first (shows inline errors on the current tab)
       await form.validateFields();
+      values = form.getFieldsValue(true);
+    } catch (error) {
+      message.error("Please fix the errors in the form");
+      return;
+    }
 
-      // getFieldsValue(true) collects ALL registered values including
-      // fields on unmounted tabs — critical for the tab-conditional render pattern
-      const values = form.getFieldsValue(true);
+    const transformedValues = {
+      ...values,
+      requestDate:
+        values.requestDate?.toISOString() || new Date().toISOString(),
+      targetDeliveryDate: values.targetDeliveryDate?.toISOString() || null,
+      actualDeliveryDate: values.actualDeliveryDate?.toISOString() || null,
+      legalPrecedents: values.legalPrecedents?.map((precedent) => ({
+        ...precedent,
+        checkedAt: precedent.checkedAt || null,
+      })),
+      deliverables: values.deliverables?.map((deliverable) => ({
+        ...deliverable,
+        dueDate: deliverable.dueDate || null,
+        deliveryDate: deliverable.deliveryDate || null,
+      })),
+      complianceChecklist: values.complianceChecklist?.map((item) => ({
+        ...item,
+        dueDate: item.dueDate || null,
+      })),
+    };
 
-      const transformedValues = {
-        ...values,
-        requestDate:
-          values.requestDate?.toISOString() || new Date().toISOString(),
-        targetDeliveryDate: values.targetDeliveryDate?.toISOString() || null,
-        actualDeliveryDate: values.actualDeliveryDate?.toISOString() || null,
-        matterId,
-        firmId,
-      };
-
-      // Serialise date objects inside arrays
-      if (transformedValues.deliverables?.length) {
-        transformedValues.deliverables = transformedValues.deliverables.map(
-          (d) => ({
-            ...d,
-            dueDate: d.dueDate || null,
-            deliveryDate: d.deliveryDate || null,
-          }),
-        );
-      }
-
-      if (transformedValues.complianceChecklist?.length) {
-        transformedValues.complianceChecklist =
-          transformedValues.complianceChecklist.map((c) => ({
-            ...c,
-            dueDate: c.dueDate || null,
-          }));
-      }
-
-      debouncedSubmitRef.current(transformedValues);
+    try {
+      await onSubmit(transformedValues);
       setHasUnsavedChanges(false);
     } catch (error) {
-      console.error("Validation failed:", error);
-      message.error("Please fix the errors in the form");
+      message.error(error?.message || "Unable to save advisory details");
     }
-  }, [form, matterId, firmId]);
+  }, [form, onSubmit]);
 
   const handleAdvisoryTypeChange = useCallback(
     (value) => {

@@ -180,7 +180,7 @@ const PartiesManager = ({ matterId, parties = [] }) => {
     <>
       <Card
         title={
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-2">
             <span>
               <TeamOutlined className="mr-2" />
               Parties Involved ({parties.length})
@@ -194,9 +194,11 @@ const PartiesManager = ({ matterId, parties = [] }) => {
           </div>
         }>
         <Table
+          className="corporate-responsive-table"
           columns={columns}
           dataSource={parties}
           rowKey={(record) => record._id || record.id}
+          scroll={{ x: "max-content" }}
           pagination={parties.length > 10 ? { pageSize: 10 } : false}
           locale={{ emptyText: "No parties added yet" }}
         />

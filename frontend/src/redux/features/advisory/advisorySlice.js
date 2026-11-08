@@ -47,6 +47,9 @@ const initialState = {
     status: "",
     advisoryType: "",
     industry: "",
+    priority: "",
+    billingType: "",
+    hasDetail: "",
     search: "",
     includeDeleted: false,
     onlyDeleted: false,
@@ -108,7 +111,6 @@ const syncDetailWithMatters = (state, updatedDetail) => {
     state.matters[idx] = {
       ...state.matters[idx],
       advisoryDetail: updatedDetail,
-      isDeleted: updatedDetail.isDeleted || false,
       status: updatedDetail.matter?.status || state.matters[idx].status,
     };
   }
@@ -683,33 +685,27 @@ const advisorySlice = createSlice({
       L.DELETE_DETAILS,
       (state, { meta, payload }) => {
         const { matterId, deletionType } = meta.arg;
+        const normalizedMatterId = matterId?.toString();
+        const matterIndex = state.matters.findIndex(
+          (matter) => matter._id?.toString() === normalizedMatterId,
+        );
 
         if (deletionType === "hard") {
-          // Hard delete - remove from list
-          state.matters = state.matters.filter((m) => m._id !== matterId);
-
-          // Clear current detail if it's the deleted one
-          if (state.currentDetail?.matterId === matterId) {
+          if (matterIndex !== -1) {
+            state.matters[matterIndex].advisoryDetail = null;
+          }
+          if (state.currentDetail?.matterId?.toString() === normalizedMatterId) {
             state.currentDetail = null;
           }
         } else {
-          // Soft delete - mark as deleted
-          if (state.currentDetail?.matterId === matterId) {
-            state.currentDetail.isDeleted = true;
-            state.currentDetail.deletedAt = new Date().toISOString();
-            state.currentDetail.deletedBy = payload.data?.deletedBy;
-          }
-
-          // Update in matters list
-          const matterIndex = state.matters.findIndex(
-            (m) => m._id === matterId,
-          );
-          if (matterIndex !== -1) {
-            state.matters[matterIndex] = {
-              ...state.matters[matterIndex],
-              isDeleted: true,
-              deletedAt: new Date().toISOString(),
-            };
+          const deletedDetail = payload.data?.advisoryDetail;
+          if (deletedDetail) {
+            if (
+              state.currentDetail?.matterId?.toString() === normalizedMatterId
+            ) {
+              state.currentDetail = deletedDetail;
+            }
+            syncDetailWithMatters(state, deletedDetail);
           }
         }
       },
@@ -721,31 +717,15 @@ const advisorySlice = createSlice({
       restoreAdvisoryDetails,
       L.RESTORE_DETAILS,
       (state, { meta, payload }) => {
-        const matterId = meta.arg;
-
-        // Update current detail
-        if (state.currentDetail?.matterId === matterId) {
-          state.currentDetail.isDeleted = false;
-          state.currentDetail.deletedAt = null;
-          state.currentDetail.deletedBy = null;
-
-          if (payload.data?.advisoryDetail) {
-            state.currentDetail = {
-              ...state.currentDetail,
-              ...payload.data.advisoryDetail,
-            };
+        const restoredDetail = payload.data?.advisoryDetail;
+        if (restoredDetail) {
+          if (
+            state.currentDetail?.matterId?.toString() ===
+            meta.arg?.toString()
+          ) {
+            state.currentDetail = restoredDetail;
           }
-        }
-
-        // Update in matters list
-        const matterIndex = state.matters.findIndex((m) => m._id === matterId);
-        if (matterIndex !== -1) {
-          state.matters[matterIndex] = {
-            ...state.matters[matterIndex],
-            isDeleted: false,
-            deletedAt: null,
-            deletedBy: null,
-          };
+          syncDetailWithMatters(state, restoredDetail);
         }
       },
     );

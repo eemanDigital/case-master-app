@@ -1,5 +1,5 @@
 // components/advisory/DeliverablesPanel.jsx
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
   Card,
   Table,
@@ -42,11 +42,6 @@ const DeliverablesPanel = ({ advisoryId }) => {
   // Get deliverables from Redux store - from current advisory detail
   const advisory = useSelector(selectCurrentAdvisoryDetail);
   const deliverables = advisory?.deliverables || [];
-
-  // Debug: Log advisoryId to verify it's being received
-  useEffect(() => {
-    console.log("DeliverablesPanel received advisoryId:", advisoryId);
-  }, [advisoryId]);
 
   // Calculate stats
   const stats = useMemo(

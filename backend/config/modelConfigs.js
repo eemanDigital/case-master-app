@@ -266,6 +266,7 @@ const modelConfigs = {
       "priority",
       "client",
       "accountOfficer",
+      "billingType",
       "dateOpened",
       "startDate",
       "endDate",

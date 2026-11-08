@@ -39,6 +39,131 @@ const advisoryDetailPaginationService = PaginationServiceFactory.createService(
   modelConfigs.AdvisoryDetail,
 );
 
+const ADVISORY_DETAIL_FIELDS = [
+  "advisoryType",
+  "otherAdvisoryType",
+  "requestDescription",
+  "scope",
+  "researchQuestions",
+  "jurisdiction",
+  "applicableLaws",
+  "regulatoryBodies",
+  "researchNotes",
+  "keyFindings",
+  "legalPrecedents",
+  "opinion",
+  "recommendations",
+  "deliverables",
+  "complianceChecklist",
+  "riskAssessment",
+  "requestDate",
+  "targetDeliveryDate",
+  "actualDeliveryDate",
+];
+
+const ADVISORY_SUBDOCUMENT_FIELDS = {
+  researchQuestions: ["question", "answer", "status"],
+  keyFindings: ["finding", "source", "relevance"],
+  legalPrecedents: [
+    "caseName",
+    "citation",
+    "jurisdiction",
+    "checkedAt",
+    "summary",
+    "relevance",
+  ],
+  recommendations: [
+    "recommendation",
+    "priority",
+    "implementationStatus",
+    "timeline",
+  ],
+  deliverables: [
+    "title",
+    "type",
+    "dueDate",
+    "deliveryDate",
+    "status",
+  ],
+  complianceChecklist: [
+    "requirement",
+    "status",
+    "notes",
+    "authority",
+    "dueDate",
+  ],
+  "riskAssessment.risks": ["risk", "likelihood", "impact", "mitigation"],
+};
+
+const pickAllowedFields = (source, allowedFields) => {
+  if (!source || typeof source !== "object" || Array.isArray(source)) {
+    return {};
+  }
+  return Object.fromEntries(
+    allowedFields
+      .filter((field) => Object.prototype.hasOwnProperty.call(source, field))
+      .map((field) => [field, source[field]]),
+  );
+};
+
+const sanitizeSubdocumentArray = (items, allowedFields) => {
+  if (!Array.isArray(items)) return items;
+  return items.map((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    const safeItem = pickAllowedFields(item, allowedFields);
+    if (item._id && mongoose.Types.ObjectId.isValid(item._id)) {
+      safeItem._id = item._id;
+    }
+    return safeItem;
+  });
+};
+
+const sanitizeAdvisoryData = (source) => {
+  const safeData = pickAllowedFields(source, ADVISORY_DETAIL_FIELDS);
+
+  for (const [field, itemFields] of Object.entries(
+    ADVISORY_SUBDOCUMENT_FIELDS,
+  )) {
+    if (field === "riskAssessment.risks") {
+      if (safeData.riskAssessment?.risks !== undefined) {
+        safeData.riskAssessment.risks = sanitizeSubdocumentArray(
+          safeData.riskAssessment.risks,
+          itemFields,
+        );
+      }
+    } else if (safeData[field] !== undefined) {
+      safeData[field] = sanitizeSubdocumentArray(safeData[field], itemFields);
+    }
+  }
+
+  if (safeData.opinion !== undefined) {
+    safeData.opinion = pickAllowedFields(safeData.opinion, [
+      "summary",
+      "conclusion",
+      "confidence",
+    ]);
+  }
+
+  if (safeData.riskAssessment !== undefined) {
+    safeData.riskAssessment = pickAllowedFields(safeData.riskAssessment, [
+      "overallRisk",
+      "risks",
+    ]);
+  }
+
+  return safeData;
+};
+
+const buildNestedUpdateFields = (source, basePath, allowedFields) => {
+  const allowedUpdates = pickAllowedFields(source, allowedFields);
+  return Object.fromEntries(
+    Object.entries(allowedUpdates).map(([field, value]) => [
+      `${basePath}.${field}`,
+      value,
+    ]),
+  );
+};
+
 // ============================================
 // ADVISORY MATTERS LISTING & PAGINATION
 // ============================================
@@ -63,6 +188,9 @@ exports.getAllAdvisoryMatters = catchAsync(async (req, res, next) => {
     advisoryType,
     industry,
     status,
+    priority,
+    billingType,
+    hasDetail,
 
     // Search
     search,
@@ -76,6 +204,21 @@ exports.getAllAdvisoryMatters = catchAsync(async (req, res, next) => {
   const customFilter = {
     matterType: "advisory",
   };
+  if (advisoryType || hasDetail !== undefined) {
+    const detailQuery = { firmId: req.firmId, isDeleted: false };
+    if (advisoryType) detailQuery.advisoryType = advisoryType;
+
+    const details = await AdvisoryDetail.find(detailQuery).select("matterId").lean();
+    const detailMatterIds = details.map(({ matterId }) => matterId);
+
+    if (hasDetail === "false" || hasDetail === false) {
+      customFilter._id = advisoryType
+        ? { $in: [] }
+        : { $nin: detailMatterIds };
+    } else {
+      customFilter._id = { $in: detailMatterIds };
+    }
+  }
 
   // Use matter pagination service
   const result = await matterPaginationService.paginate(
@@ -93,6 +236,8 @@ exports.getAllAdvisoryMatters = catchAsync(async (req, res, next) => {
       onlyDeleted,
       advisoryType,
       industry,
+      priority,
+      billingType,
     },
     customFilter,
     req.firmId,
@@ -170,7 +315,7 @@ exports.searchAdvisoryMatters = catchAsync(async (req, res, next) => {
  */
 exports.createAdvisoryDetails = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const advisoryData = req.body;
+  const advisoryData = sanitizeAdvisoryData(req.body);
 
   // Validate matterId
   if (!mongoose.Types.ObjectId.isValid(matterId)) {
@@ -221,11 +366,11 @@ exports.createAdvisoryDetails = catchAsync(async (req, res, next) => {
 
     // 3. Create advisory detail
     const advisoryDetail = new AdvisoryDetail({
+      ...advisoryData,
       matterId,
       firmId: req.firmId,
       createdBy: req.user._id,
       lastModifiedBy: req.user._id,
-      ...advisoryData,
     });
 
     // await advisoryDetail.save({ session });
@@ -315,90 +460,32 @@ exports.getAdvisoryDetails = catchAsync(async (req, res, next) => {
  */
 exports.updateAdvisoryDetails = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const updateData = req.body;
+  const updateData = sanitizeAdvisoryData(req.body);
 
   // Validate matterId
   if (!mongoose.Types.ObjectId.isValid(matterId)) {
     return next(new AppError("Invalid matter ID format", 400));
   }
 
-  // Helper function to process array items - convert temp IDs to real ObjectIds
-  const processArrayItems = (arr) => {
-    if (!Array.isArray(arr)) return arr;
-    return arr.map((item) => {
-      const processed = { ...item };
-      // If _id starts with "temp_", remove it so MongoDB generates a new one
-      if (
-        processed._id &&
-        typeof processed._id === "string" &&
-        processed._id.startsWith("temp_")
-      ) {
-        delete processed._id;
-      }
-      return processed;
-    });
-  };
-
-  // Build update object with proper field path updates for nested objects
   const setFields = {};
-  const updateObj = { ...updateData };
-
-  // Handle top-level fields and nested objects
-  Object.keys(updateObj).forEach((key) => {
-    if (key === "riskAssessment" && typeof updateObj[key] === "object") {
-      // Handle riskAssessment nested object
-      Object.keys(updateObj[key]).forEach((nestedKey) => {
-        if (nestedKey === "risks") {
-          // Process risks array - convert temp IDs
-          setFields[`riskAssessment.${nestedKey}`] = processArrayItems(
-            updateObj[key][nestedKey],
-          );
-        } else {
-          setFields[`riskAssessment.${nestedKey}`] = updateObj[key][nestedKey];
-        }
-      });
-    } else if (key === "opinion" && typeof updateObj[key] === "object") {
-      // Handle opinion nested object
-      Object.keys(updateObj[key]).forEach((nestedKey) => {
-        setFields[`opinion.${nestedKey}`] = updateObj[key][nestedKey];
-      });
-    } else if (key === "researchQuestions") {
-      // Process and replace entire research questions array
-      setFields[key] = processArrayItems(updateObj[key]);
-    } else if (key === "keyFindings") {
-      // Process and replace entire key findings array
-      setFields[key] = processArrayItems(updateObj[key]);
-    } else if (key === "recommendations") {
-      // Process and replace entire recommendations array
-      setFields[key] = processArrayItems(updateObj[key]);
-    } else if (key === "deliverables") {
-      // Process and replace entire deliverables array
-      setFields[key] = processArrayItems(updateObj[key]);
-    } else if (key === "complianceChecklist") {
-      // Process and replace entire compliance checklist array
-      setFields[key] = processArrayItems(updateObj[key]);
-    } else if (key === "legalPrecedents") {
-      // Process and replace entire legal precedents array
-      setFields[key] = processArrayItems(updateObj[key]);
-    } else if (
-      key === "jurisdiction" ||
-      key === "applicableLaws" ||
-      key === "regulatoryBodies"
-    ) {
-      // Replace array fields
-      setFields[key] = updateObj[key];
+  for (const [key, value] of Object.entries(updateData)) {
+    if (key === "opinion" || key === "riskAssessment") {
+      for (const [nestedKey, nestedValue] of Object.entries(value)) {
+        setFields[`${key}.${nestedKey}`] = nestedValue;
+      }
     } else {
-      // Regular top-level field
-      setFields[key] = updateObj[key];
+      setFields[key] = value;
     }
-  });
+  }
 
-  // Add metadata
+  if (Object.keys(setFields).length === 0) {
+    return next(new AppError("No supported advisory fields were provided", 400));
+  }
+
   setFields.lastModifiedBy = req.user._id;
-  setFields.lastModifiedAt = new Date();
 
   const advisoryDetail = await AdvisoryDetail.findOneAndUpdate(
-    { matterId, firmId: req.firmId },
+    { matterId, firmId: req.firmId, isDeleted: false },
     { $set: setFields },
     { new: true, runValidators: true },
   ).populate({
@@ -543,7 +630,11 @@ exports.addResearchQuestion = catchAsync(async (req, res, next) => {
     {
       $push: {
         researchQuestions: {
-          ...questionData,
+          ...pickAllowedFields(questionData, [
+            "question",
+            "answer",
+            "status",
+          ]),
           _id: new mongoose.Types.ObjectId(),
           status: questionData.status || "pending",
           addedBy: req.user._id,
@@ -590,10 +681,14 @@ exports.updateResearchQuestion = catchAsync(async (req, res, next) => {
   }
 
   // Use $set with specific field paths, not replacing entire object
-  const setFields = {};
-  Object.keys(updateData).forEach((key) => {
-    setFields[`researchQuestions.$.${key}`] = updateData[key];
-  });
+  const setFields = buildNestedUpdateFields(
+    updateData,
+    "researchQuestions.$",
+    ["question", "answer", "status"],
+  );
+  if (Object.keys(setFields).length === 0) {
+    return next(new AppError("No supported research question fields were provided", 400));
+  }
 
   // Add metadata fields
   setFields["researchQuestions.$.updatedBy"] = req.user._id;
@@ -684,7 +779,11 @@ exports.addKeyFinding = catchAsync(async (req, res, next) => {
     {
       $push: {
         keyFindings: {
-          ...findingData,
+          ...pickAllowedFields(findingData, [
+            "finding",
+            "source",
+            "relevance",
+          ]),
           _id: new mongoose.Types.ObjectId(),
           addedBy: req.user._id,
           addedAt: new Date(),
@@ -728,10 +827,14 @@ exports.updateKeyFinding = catchAsync(async (req, res, next) => {
   }
 
   // FIXED: Use $set with specific field paths
-  const setFields = {};
-  Object.keys(updateData).forEach((key) => {
-    setFields[`keyFindings.$.${key}`] = updateData[key];
-  });
+  const setFields = buildNestedUpdateFields(
+    updateData,
+    "keyFindings.$",
+    ["finding", "source", "relevance"],
+  );
+  if (Object.keys(setFields).length === 0) {
+    return next(new AppError("No supported key finding fields were provided", 400));
+  }
 
   setFields["keyFindings.$.updatedBy"] = req.user._id;
   setFields["keyFindings.$.updatedAt"] = new Date();
@@ -817,10 +920,14 @@ exports.updateOpinion = catchAsync(async (req, res, next) => {
   }
 
   // FIXED: Use individual field updates instead of replacing entire object
-  const setFields = {};
-  Object.keys(opinionData).forEach((key) => {
-    setFields[`opinion.${key}`] = opinionData[key];
-  });
+  const setFields = buildNestedUpdateFields(opinionData, "opinion", [
+    "summary",
+    "conclusion",
+    "confidence",
+  ]);
+  if (Object.keys(setFields).length === 0) {
+    return next(new AppError("No supported opinion fields were provided", 400));
+  }
 
   setFields["opinion.updatedBy"] = req.user._id;
   setFields["opinion.updatedAt"] = new Date();
@@ -867,7 +974,12 @@ exports.addRecommendation = catchAsync(async (req, res, next) => {
     {
       $push: {
         recommendations: {
-          ...recommendationData,
+          ...pickAllowedFields(recommendationData, [
+            "recommendation",
+            "priority",
+            "implementationStatus",
+            "timeline",
+          ]),
           _id: new mongoose.Types.ObjectId(),
           implementationStatus:
             recommendationData.implementationStatus || "pending",
@@ -913,10 +1025,14 @@ exports.updateRecommendation = catchAsync(async (req, res, next) => {
   }
 
   // FIXED: Use $set with specific field paths
-  const setFields = {};
-  Object.keys(updateData).forEach((key) => {
-    setFields[`recommendations.$.${key}`] = updateData[key];
-  });
+  const setFields = buildNestedUpdateFields(
+    updateData,
+    "recommendations.$",
+    ["recommendation", "priority", "implementationStatus", "timeline"],
+  );
+  if (Object.keys(setFields).length === 0) {
+    return next(new AppError("No supported recommendation fields were provided", 400));
+  }
 
   setFields["recommendations.$.updatedBy"] = req.user._id;
   setFields["recommendations.$.updatedAt"] = new Date();
@@ -1009,7 +1125,13 @@ exports.addDeliverable = catchAsync(async (req, res, next) => {
     {
       $push: {
         deliverables: {
-          ...deliverableData,
+          ...pickAllowedFields(deliverableData, [
+            "title",
+            "type",
+            "dueDate",
+            "deliveryDate",
+            "status",
+          ]),
           _id: new mongoose.Types.ObjectId(),
           status: deliverableData.status || "pending",
           addedBy: req.user._id,
@@ -1055,10 +1177,16 @@ exports.updateDeliverable = catchAsync(async (req, res, next) => {
 
   // FIXED: Use $set with specific field paths instead of replacing entire object
   // This is the fix for the MongoDB error
-  const setFields = {};
-  Object.keys(updateData).forEach((key) => {
-    setFields[`deliverables.$.${key}`] = updateData[key];
-  });
+  const setFields = buildNestedUpdateFields(updateData, "deliverables.$", [
+    "title",
+    "type",
+    "dueDate",
+    "deliveryDate",
+    "status",
+  ]);
+  if (Object.keys(setFields).length === 0) {
+    return next(new AppError("No supported deliverable fields were provided", 400));
+  }
 
   // Add metadata fields
   setFields["deliverables.$.updatedBy"] = req.user._id;
@@ -1144,6 +1272,11 @@ exports.completeAdvisory = catchAsync(async (req, res, next) => {
     return next(new AppError("Invalid matter ID format", 400));
   }
 
+  const finalizedAt = completionDate ? new Date(completionDate) : new Date();
+  if (!Number.isFinite(finalizedAt.getTime())) {
+    return next(new AppError("Invalid completion date", 400));
+  }
+
   const session = await mongoose.startSession();
   session.startTransaction();
 
@@ -1159,7 +1292,7 @@ exports.completeAdvisory = catchAsync(async (req, res, next) => {
       {
         $set: {
           status: "completed",
-          actualClosureDate: completionDate || new Date(),
+          actualClosureDate: finalizedAt,
           lastModifiedBy: req.user._id,
           lastActivityDate: new Date(),
         },
@@ -1175,18 +1308,21 @@ exports.completeAdvisory = catchAsync(async (req, res, next) => {
 
     // Update advisory detail
     const updateFields = {
-      completionDate: completionDate || new Date(),
+      actualDeliveryDate: finalizedAt,
       lastModifiedBy: req.user._id,
-      lastModifiedAt: new Date(),
+      "opinion.finalizedBy": req.user._id,
+      "opinion.finalizationDate": finalizedAt,
     };
 
-    // Add opinion fields if provided
-    if (finalOpinion) {
-      Object.keys(finalOpinion).forEach((key) => {
-        updateFields[`opinion.${key}`] = finalOpinion[key];
+    const finalOpinionFields = pickAllowedFields(finalOpinion, [
+      "summary",
+      "conclusion",
+      "confidence",
+    ]);
+    if (Object.keys(finalOpinionFields).length) {
+      Object.entries(finalOpinionFields).forEach(([key, value]) => {
+        updateFields[`opinion.${key}`] = value;
       });
-      updateFields["opinion.finalizedBy"] = req.user._id;
-      updateFields["opinion.finalizationDate"] = new Date();
     }
 
     const advisoryDetail = await AdvisoryDetail.findOneAndUpdate(
@@ -1200,6 +1336,12 @@ exports.completeAdvisory = catchAsync(async (req, res, next) => {
       session.endSession();
       return next(new AppError("Advisory details not found", 404));
     }
+
+    await advisoryDetail.populate({
+      path: "matter",
+      select: "matterNumber title client accountOfficer status priority",
+      options: { session },
+    });
 
     await session.commitTransaction();
     session.endSession();
@@ -1251,8 +1393,8 @@ exports.getAdvisoryStats = catchAsync(async (req, res, next) => {
           pendingAdvisoryMatters: {
             $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] },
           },
-          inProgressAdvisoryMatters: {
-            $sum: { $cond: [{ $eq: ["$status", "in-progress"] }, 1, 0] },
+          onHoldAdvisoryMatters: {
+            $sum: { $cond: [{ $eq: ["$status", "on-hold"] }, 1, 0] },
           },
           completedAdvisoryMatters: {
             $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] },
@@ -1359,7 +1501,7 @@ exports.getAdvisoryStats = catchAsync(async (req, res, next) => {
         totalAdvisoryMatters: 0,
         activeAdvisoryMatters: 0,
         pendingAdvisoryMatters: 0,
-        inProgressAdvisoryMatters: 0,
+        onHoldAdvisoryMatters: 0,
         completedAdvisoryMatters: 0,
       },
       byType,
@@ -1390,7 +1532,8 @@ exports.bulkUpdateAdvisoryMatters = catchAsync(async (req, res, next) => {
     return next(new AppError("Please provide matter IDs to update", 400));
   }
 
-  if (!updates || Object.keys(updates).length === 0) {
+  const safeUpdates = pickAllowedFields(updates, ["status", "priority"]);
+  if (Object.keys(safeUpdates).length === 0) {
     return next(new AppError("Please provide updates to apply", 400));
   }
 
@@ -1406,10 +1549,11 @@ exports.bulkUpdateAdvisoryMatters = catchAsync(async (req, res, next) => {
       _id: { $in: matterIds },
       firmId: req.firmId,
       matterType: "advisory",
+      isDeleted: false,
     },
     {
       $set: {
-        ...updates,
+        ...safeUpdates,
         lastModifiedBy: req.user._id,
         lastActivityDate: new Date(),
       },
@@ -1443,7 +1587,13 @@ exports.addComplianceItem = catchAsync(async (req, res, next) => {
     {
       $push: {
         complianceChecklist: {
-          ...complianceData,
+          ...pickAllowedFields(complianceData, [
+            "requirement",
+            "status",
+            "notes",
+            "authority",
+            "dueDate",
+          ]),
           _id: new mongoose.Types.ObjectId(),
           addedBy: req.user._id,
           addedAt: new Date(),
@@ -1487,10 +1637,20 @@ exports.updateComplianceItem = catchAsync(async (req, res, next) => {
     return next(new AppError("Invalid ID format", 400));
   }
 
-  const setFields = {};
-  Object.keys(updateData).forEach((key) => {
-    setFields[`complianceChecklist.$.${key}`] = updateData[key];
-  });
+  const setFields = buildNestedUpdateFields(
+    updateData,
+    "complianceChecklist.$",
+    [
+      "requirement",
+      "status",
+      "notes",
+      "authority",
+      "dueDate",
+    ],
+  );
+  if (Object.keys(setFields).length === 0) {
+    return next(new AppError("No supported compliance fields were provided", 400));
+  }
   setFields["complianceChecklist.$.updatedBy"] = req.user._id;
   setFields["complianceChecklist.$.updatedAt"] = new Date();
 
@@ -1581,7 +1741,16 @@ exports.updateRiskAssessment = catchAsync(async (req, res, next) => {
   }
 
   if (risks !== undefined) {
-    setFields["riskAssessment.risks"] = risks.map((risk) => ({
+    if (!Array.isArray(risks)) {
+      return next(new AppError("Risks must be provided as a list", 400));
+    }
+
+    setFields["riskAssessment.risks"] = sanitizeSubdocumentArray(risks, [
+      "risk",
+      "likelihood",
+      "impact",
+      "mitigation",
+    ]).map((risk) => ({
       ...risk,
       _id: risk._id || new mongoose.Types.ObjectId(),
       updatedAt: new Date(),
@@ -1622,7 +1791,12 @@ exports.addRiskItem = catchAsync(async (req, res, next) => {
     {
       $push: {
         "riskAssessment.risks": {
-          ...riskData,
+          ...pickAllowedFields(riskData, [
+            "risk",
+            "likelihood",
+            "impact",
+            "mitigation",
+          ]),
           _id: new mongoose.Types.ObjectId(),
           addedBy: req.user._id,
           addedAt: new Date(),
@@ -1666,10 +1840,14 @@ exports.updateRiskItem = catchAsync(async (req, res, next) => {
     return next(new AppError("Invalid ID format", 400));
   }
 
-  const setFields = {};
-  Object.keys(updateData).forEach((key) => {
-    setFields[`riskAssessment.risks.$.${key}`] = updateData[key];
-  });
+  const setFields = buildNestedUpdateFields(
+    updateData,
+    "riskAssessment.risks.$",
+    ["risk", "likelihood", "impact", "mitigation"],
+  );
+  if (Object.keys(setFields).length === 0) {
+    return next(new AppError("No supported risk fields were provided", 400));
+  }
   setFields["riskAssessment.risks.$.updatedBy"] = req.user._id;
   setFields["riskAssessment.risks.$.updatedAt"] = new Date();
 

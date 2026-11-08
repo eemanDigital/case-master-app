@@ -177,6 +177,13 @@ const advisoryDetailSchema = new mongoose.Schema(
           type: String,
           trim: true,
         },
+        jurisdiction: {
+          type: String,
+          trim: true,
+        },
+        checkedAt: {
+          type: Date,
+        },
         summary: {
           type: String,
           trim: true,
@@ -206,6 +213,13 @@ const advisoryDetailSchema = new mongoose.Schema(
         type: String,
         enum: ["high", "medium", "low"],
       },
+      finalizedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+      finalizationDate: {
+        type: Date,
+      },
     },
 
     recommendations: [
@@ -222,6 +236,11 @@ const advisoryDetailSchema = new mongoose.Schema(
           type: String,
           enum: ["pending", "in-progress", "implemented", "rejected"],
           default: "pending",
+        },
+        timeline: {
+          type: String,
+          trim: true,
+          maxlength: [120, "Recommendation timeline cannot exceed 120 characters"],
         },
       },
     ],
@@ -250,6 +269,10 @@ const advisoryDetailSchema = new mongoose.Schema(
           ],
         },
         notes: {
+          type: String,
+          trim: true,
+        },
+        authority: {
           type: String,
           trim: true,
         },

@@ -14,9 +14,14 @@ const { Text, Title } = Typography;
 const STATUS_COLORS = {
   active:    "bg-blue-100 text-blue-700 border-blue-200",
   pending:   "bg-amber-100 text-amber-700 border-amber-200",
+  "on-hold": "bg-orange-100 text-orange-700 border-orange-200",
   completed: "bg-emerald-100 text-emerald-700 border-emerald-200",
   closed:    "bg-slate-100 text-slate-600 border-slate-200",
-  cancelled: "bg-red-100 text-red-600 border-red-200",
+  withdrawn: "bg-red-100 text-red-600 border-red-200",
+  archived:  "bg-slate-100 text-slate-600 border-slate-200",
+  settled:   "bg-emerald-100 text-emerald-700 border-emerald-200",
+  won:       "bg-emerald-100 text-emerald-700 border-emerald-200",
+  lost:      "bg-red-100 text-red-600 border-red-200",
 };
 
 const PRIORITY_COLORS = {
@@ -35,7 +40,7 @@ export const AdvisoryDetailHeader = ({ detail, matterId, onComplete, onDelete, o
   const overdue =
     matter?.expectedClosureDate &&
     dayjs(matter.expectedClosureDate).isBefore(dayjs()) &&
-    !["completed", "closed", "cancelled"].includes(status);
+    !["completed", "closed", "archived", "settled", "withdrawn", "won", "lost"].includes(status);
 
   return (
     <div className="pb-3">

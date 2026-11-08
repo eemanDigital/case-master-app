@@ -25,7 +25,7 @@ import {
   MoreOutlined,
   CloudOutlined,
 } from "@ant-design/icons";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { useTheme } from "../../providers/ThemeProvider";
 import {
@@ -51,6 +51,7 @@ const { useBreakpoint } = Grid;
 const MatterDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const dispatch = useDispatch();
   const { isDarkMode } = useTheme();
   const screens = useBreakpoint();
@@ -64,7 +65,9 @@ const MatterDetails = () => {
 
   const matter = currentMatter;
 
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(
+    () => searchParams.get("tab") || "overview",
+  );
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [refreshDocuments, setRefreshDocuments] = useState(false);
 

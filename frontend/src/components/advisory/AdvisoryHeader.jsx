@@ -34,8 +34,14 @@ const AdvisoryHeader = ({
     const colors = {
       pending: "default",
       active: "processing",
+      "on-hold": "warning",
       completed: "success",
-      cancelled: "error",
+      closed: "default",
+      archived: "default",
+      settled: "success",
+      withdrawn: "error",
+      won: "success",
+      lost: "error",
       delivered: "green",
       approved: "blue",
     };

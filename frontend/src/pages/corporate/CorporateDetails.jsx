@@ -2,7 +2,7 @@ import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams, useNavigate } from "react-router-dom";
-import { Card, Row, Col, Tag, Space, Button, Tabs, Descriptions, Statistic, Progress, Timeline, List, Avatar, Badge, Alert, Divider, Modal, Typography, Breadcrumb, Empty, message } from "antd";
+import { Card, Row, Col, Tag, Space, Button, Tabs, Descriptions, Statistic, Progress, Timeline, List, Avatar, Badge, Alert, Divider, Typography, Breadcrumb, Empty, message } from "antd";
 import {
   ArrowLeftOutlined,
   EditOutlined,
@@ -24,7 +24,6 @@ import {
   WarningOutlined,
   HistoryOutlined,
   PrinterOutlined,
-  DownloadOutlined,
   FileAddOutlined,
   FilePdfOutlined,
 } from "@ant-design/icons";
@@ -51,6 +50,7 @@ import {
   formatCurrency,
   getTransactionTypeLabel,
   getCompanyTypeLabel,
+  getCorporateLocationDetails,
   getMilestoneStatusColor,
   getRiskSeverityColor,
   isOverdue,
@@ -86,17 +86,17 @@ const CorporateDetails = () => {
   }, [dispatch, matterId]);
 
   // Handle form submission for create/update
-  const handleSubmit = (values) => {
-    if (corporateDetails) {
-      // Update existing
-      dispatch(updateCorporateDetails({ matterId, data: values })).then(() => {
-        setEditMode(false);
-      });
-    } else {
-      // Create new
-      dispatch(createCorporateDetails({ matterId, data: values })).then(() => {
-        setEditMode(false);
-      });
+  const handleSubmit = async (values) => {
+    try {
+      if (corporateDetails) {
+        await dispatch(updateCorporateDetails({ matterId, data: values })).unwrap();
+      } else {
+        await dispatch(createCorporateDetails({ matterId, data: values })).unwrap();
+      }
+      setEditMode(false);
+      message.success("Corporate details saved successfully");
+    } catch (error) {
+      message.error(error?.message || "Failed to save corporate details");
     }
   };
 
@@ -108,14 +108,6 @@ const CorporateDetails = () => {
   // Print details
   const handlePrint = () => {
     window.print();
-  };
-
-  // Export details
-  const handleExport = () => {
-    Modal.info({
-      title: "Export Corporate Details",
-      content: "Export feature will be implemented soon.",
-    });
   };
 
   // Download PDF Report
@@ -145,13 +137,16 @@ const CorporateDetails = () => {
 
   const {
     transactionType,
+    otherTransactionType,
     companyName,
     registrationNumber,
     companyType,
     registrationDate,
     incorporationJurisdiction,
+    registeredOfficeState,
     dealValue,
     authorizedShareCapital,
+    issuedShareCapital,
     paidUpCapital,
     paymentStructure,
     paymentTerms,
@@ -174,6 +169,10 @@ const CorporateDetails = () => {
 
   const transactionTypeConfig = TRANSACTION_TYPES.find(
     (t) => t.value === transactionType,
+  );
+  const corporateLocation = getCorporateLocationDetails(
+    incorporationJurisdiction,
+    registeredOfficeState,
   );
 
   // Calculate metrics
@@ -279,7 +278,9 @@ const CorporateDetails = () => {
                 </Text>
               )}
               {incorporationJurisdiction && (
-                <Text type="secondary">📍 {incorporationJurisdiction}</Text>
+                <Text type="secondary">
+                  📍 {corporateLocation.incorporationJurisdiction}
+                </Text>
               )}
             </Space>
           </div>
@@ -296,9 +297,6 @@ const CorporateDetails = () => {
             )}
             <Button icon={<PrinterOutlined />} onClick={handlePrint}>
               Print
-            </Button>
-            <Button icon={<DownloadOutlined />} onClick={handleExport}>
-              Export
             </Button>
             <Button
               icon={<FilePdfOutlined />}
@@ -469,6 +467,11 @@ const CorporateDetails = () => {
                           {getTransactionTypeLabel(transactionType)}
                         </Tag>
                       </Descriptions.Item>
+                      {otherTransactionType && (
+                        <Descriptions.Item label="Transaction / Filing Detail" span={2}>
+                          {otherTransactionType}
+                        </Descriptions.Item>
+                      )}
                       <Descriptions.Item label="Company Type">
                         {companyType
                           ? getCompanyTypeLabel(companyType)
@@ -477,8 +480,11 @@ const CorporateDetails = () => {
                       <Descriptions.Item label="Registration Number">
                         {registrationNumber || "N/A"}
                       </Descriptions.Item>
-                      <Descriptions.Item label="Jurisdiction">
-                        {incorporationJurisdiction || "N/A"}
+                      <Descriptions.Item label="Country of Incorporation">
+                        {corporateLocation.incorporationJurisdiction || "N/A"}
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Registered Office State / FCT">
+                        {corporateLocation.registeredOfficeState || "N/A"}
                       </Descriptions.Item>
                       <Descriptions.Item label="Registration Date">
                         {registrationDate
@@ -495,33 +501,53 @@ const CorporateDetails = () => {
 
                   <Card title="Financial Summary" className="mb-6">
                     <Row gutter={16}>
-                      <Col xs={24} md={8}>
+                      {dealValue?.amount !== undefined && dealValue?.amount !== null && (
+                        <Col xs={24} md={8}>
                         <Statistic
                           title="Deal Value"
-                          value={dealValue?.amount || 0}
+                          value={dealValue.amount}
                           formatter={(value) =>
                             formatCurrency(value, dealValue?.currency || "NGN")
                           }
                           valueStyle={{ fontSize: "24px", fontWeight: "bold" }}
                         />
-                      </Col>
-                      <Col xs={24} md={8}>
+                        </Col>
+                      )}
+                      {issuedShareCapital?.amount !== undefined && issuedShareCapital?.amount !== null && (
+                        <Col xs={24} md={8}>
                         <Statistic
-                          title="Authorized Capital"
-                          value={authorizedShareCapital?.amount || 0}
+                          title="Issued Share Capital"
+                          value={issuedShareCapital.amount}
                           formatter={(value) =>
                             formatCurrency(
                               value,
-                              authorizedShareCapital?.currency || "NGN",
+                              issuedShareCapital.currency || "NGN",
                             )
                           }
                           valueStyle={{ fontSize: "20px" }}
                         />
-                      </Col>
-                      <Col xs={24} md={8}>
+                        </Col>
+                      )}
+                      {authorizedShareCapital?.amount !== undefined && authorizedShareCapital?.amount !== null && (
+                        <Col xs={24} md={8}>
                         <Statistic
-                          title="Paid-Up Capital"
-                          value={paidUpCapital?.amount || 0}
+                          title="Legacy Authorised Share Capital"
+                          value={authorizedShareCapital.amount}
+                          formatter={(value) =>
+                            formatCurrency(
+                              value,
+                              authorizedShareCapital.currency || "NGN",
+                            )
+                          }
+                          valueStyle={{ fontSize: "20px" }}
+                        />
+                        </Col>
+                      )}
+                      {paidUpCapital?.amount !== undefined && paidUpCapital?.amount !== null && (
+                        <Col xs={24} md={8}>
+                        <Statistic
+                          title="Paid-Up Share Capital"
+                          value={paidUpCapital.amount}
                           formatter={(value) =>
                             formatCurrency(
                               value,
@@ -530,7 +556,8 @@ const CorporateDetails = () => {
                           }
                           valueStyle={{ fontSize: "20px" }}
                         />
-                      </Col>
+                        </Col>
+                      )}
                     </Row>
 
                     {paymentTerms && (
@@ -629,6 +656,21 @@ const CorporateDetails = () => {
                             {governanceStructure.specialRights}
                           </Paragraph>
                         </div>
+                      )}
+                      {(governanceStructure.companySecretary ||
+                        governanceStructure.governanceCode) && (
+                        <Descriptions className="mt-4" column={{ xs: 1, sm: 2 }}>
+                          {governanceStructure.companySecretary && (
+                            <Descriptions.Item label="Company Secretary">
+                              {governanceStructure.companySecretary}
+                            </Descriptions.Item>
+                          )}
+                          {governanceStructure.governanceCode && (
+                            <Descriptions.Item label="Governance Code">
+                              {governanceStructure.governanceCode}
+                            </Descriptions.Item>
+                          )}
+                        </Descriptions>
                       )}
                     </Card>
                   )}

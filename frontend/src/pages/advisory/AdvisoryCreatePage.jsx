@@ -32,18 +32,9 @@ const AdvisoryCreatePage = () => {
   }, [matterId, dispatch, navigate]);
 
   const handleSubmit = async (values) => {
-    try {
-      const result = await dispatch(createAdvisoryDetails({ matterId, data: values }));
-
-      if (result.meta.requestStatus === "fulfilled") {
-        message.success("Advisory created successfully");
-        navigate(`/dashboard/matters/advisory/${matterId}/details`);
-      } else {
-        message.error("Failed to create advisory");
-      }
-    } catch (error) {
-      message.error(error?.message || "Error creating advisory");
-    }
+    await dispatch(createAdvisoryDetails({ matterId, data: values })).unwrap();
+    message.success("Advisory created successfully");
+    navigate(`/dashboard/matters/advisory/${matterId}/details`);
   };
 
   if (!matterId || matterLoading) {

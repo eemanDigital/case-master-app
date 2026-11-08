@@ -11,6 +11,7 @@ import {
   Dropdown,
   Typography,
   Empty,
+  message,
 } from "antd";
 import {
   EllipsisOutlined,
@@ -55,6 +56,11 @@ const StatusBadge = ({ status }) => {
       label: "Pending",
       className: "bg-amber-50 text-amber-700 border-amber-200",
     },
+    "on-hold": {
+      icon: <ClockCircleOutlined />,
+      label: "On Hold",
+      className: "bg-orange-50 text-orange-700 border-orange-200",
+    },
     closed: {
       icon: <ExclamationCircleOutlined />,
       label: "Closed",
@@ -65,15 +71,30 @@ const StatusBadge = ({ status }) => {
       label: "Completed",
       className: "bg-emerald-50 text-emerald-700 border-emerald-200",
     },
-    cancelled: {
+    withdrawn: {
       icon: <ExclamationCircleOutlined />,
-      label: "Cancelled",
+      label: "Withdrawn",
       className: "bg-red-50 text-red-700 border-red-200",
     },
-    "in-progress": {
-      icon: <SyncOutlined spin />,
-      label: "In Progress",
-      className: "bg-blue-50 text-blue-700 border-blue-200",
+    archived: {
+      icon: <ExclamationCircleOutlined />,
+      label: "Archived",
+      className: "bg-slate-50 text-slate-600 border-slate-200",
+    },
+    settled: {
+      icon: <CheckCircleOutlined />,
+      label: "Settled",
+      className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    },
+    won: {
+      icon: <CheckCircleOutlined />,
+      label: "Won",
+      className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    },
+    lost: {
+      icon: <ExclamationCircleOutlined />,
+      label: "Lost",
+      className: "bg-red-50 text-red-700 border-red-200",
     },
   };
 
@@ -270,8 +291,19 @@ const AdvisoryListTable = ({
   // Handle delete
   const handleDelete = useCallback(
     async (matterId) => {
-      await dispatch(deleteAdvisoryDetails({ matterId, deletionType: "soft" }));
-      dispatch(fetchAllAdvisoryMatters(filters));
+      try {
+        await dispatch(
+          deleteAdvisoryDetails({ matterId, deletionType: "soft" }),
+        ).unwrap();
+        message.success("Advisory deleted");
+        dispatch(fetchAllAdvisoryMatters(filters));
+      } catch (error) {
+        message.error(
+          typeof error === "string"
+            ? error
+            : error?.message || "Unable to delete advisory",
+        );
+      }
     },
     [dispatch, filters],
   );

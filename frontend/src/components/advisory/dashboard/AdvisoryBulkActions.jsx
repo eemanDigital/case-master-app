@@ -121,6 +121,10 @@ const AdvisoryBulkActions = ({
               <ClockCircleOutlined className="mr-2 text-amber-500" />
               Set Pending
             </Option>
+            <Option value="on-hold">
+              <ClockCircleOutlined className="mr-2 text-orange-500" />
+              Set On Hold
+            </Option>
             <Option value="completed">
               <CheckCircleOutlined className="mr-2 text-emerald-500" />
               Set Completed

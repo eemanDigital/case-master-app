@@ -8,14 +8,12 @@ import React, {
   lazy,
   Suspense,
 } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { Card, Button, Tabs, Alert, Space, Typography, Statistic, Descriptions, Breadcrumb, message, Skeleton, Tag } from "antd";
+import { Card, Button, Tabs, Alert, Space, Typography, Statistic, Descriptions, Breadcrumb, message, Modal, Skeleton, Tag } from "antd";
 import {
   EditOutlined,
   DeleteOutlined,
-  CopyOutlined,
-  DownloadOutlined,
   HistoryOutlined,
   FileTextOutlined,
   InfoCircleOutlined,
@@ -25,6 +23,7 @@ import {
   CheckSquareOutlined,
   BulbOutlined,
   FilePdfOutlined,
+  CheckCircleOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { downloadAdvisoryReport } from "../../utils/pdfDownload";
@@ -32,6 +31,8 @@ import { downloadAdvisoryReport } from "../../utils/pdfDownload";
 import {
   fetchAdvisoryDetails,
   deleteAdvisoryDetails,
+  restoreAdvisoryDetails,
+  completeAdvisory,
   selectCurrentAdvisoryDetail,
   selectAdvisoryLoading,
   selectAdvisoryError,
@@ -67,6 +68,11 @@ const STATUS_CONFIG = {
     text: "Pending",
     cls: "bg-gray-100 text-gray-800",
   },
+  "on-hold": {
+    color: "warning",
+    text: "On Hold",
+    cls: "bg-orange-100 text-orange-800",
+  },
   active: {
     color: "processing",
     text: "Active",
@@ -82,9 +88,29 @@ const STATUS_CONFIG = {
     text: "Closed",
     cls: "bg-gray-100 text-gray-800",
   },
-  cancelled: {
+  archived: {
     color: "error",
-    text: "Cancelled",
+    text: "Archived",
+    cls: "bg-gray-100 text-gray-800",
+  },
+  withdrawn: {
+    color: "error",
+    text: "Withdrawn",
+    cls: "bg-red-100 text-red-800",
+  },
+  settled: {
+    color: "success",
+    text: "Settled",
+    cls: "bg-green-100 text-green-800",
+  },
+  won: {
+    color: "success",
+    text: "Won",
+    cls: "bg-green-100 text-green-800",
+  },
+  lost: {
+    color: "error",
+    text: "Lost",
     cls: "bg-red-100 text-red-800",
   },
   researching: {
@@ -101,11 +127,6 @@ const STATUS_CONFIG = {
     color: "success",
     text: "Approved",
     cls: "bg-green-100 text-green-800",
-  },
-  "in-progress": {
-    color: "processing",
-    text: "In Progress",
-    cls: "bg-blue-100 text-blue-800",
   },
 };
 
@@ -156,7 +177,7 @@ const PanelLoadingFallback = () => (
 // ─────────────────────────────────────────────────────────────
 
 const AdvisoryHeader = React.memo(
-  ({ advisory, onEdit, onDelete, onDuplicate, onExport, onDownloadPdf, isDeleted }) => (
+  ({ advisory, onEdit, onDelete, onRestore, onDownloadPdf, onComplete, completionLoading, isDeleted }) => (
     <div className="mb-6 rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex-1 min-w-0">
@@ -164,7 +185,7 @@ const AdvisoryHeader = React.memo(
             <Title level={2} className="!mb-0 !min-w-0 !text-gray-900 break-words">
               {advisory.matter?.title || "Untitled Advisory"}
             </Title>
-            <StatusBadge status={advisory.status} />
+            <StatusBadge status={advisory.matter?.status} />
             {isDeleted && (
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
                 Deleted
@@ -193,6 +214,25 @@ const AdvisoryHeader = React.memo(
         </div>
 
         <Space wrap className="max-w-full flex-shrink-0">
+          {!isDeleted && advisory.matter?.status !== "completed" && (
+            <Button
+              icon={<CheckCircleOutlined />}
+              onClick={onComplete}
+              loading={completionLoading}
+              disabled={[
+                "closed",
+                "archived",
+                "settled",
+                "withdrawn",
+                "won",
+                "lost",
+              ].includes(advisory.matter?.status)}>
+              Complete Matter
+            </Button>
+          )}
+          {isDeleted && (
+            <Button onClick={onRestore}>Restore</Button>
+          )}
           <Button
             type="primary"
             icon={<EditOutlined />}
@@ -206,15 +246,6 @@ const AdvisoryHeader = React.memo(
             onClick={onDelete}
             disabled={isDeleted}>
             Delete
-          </Button>
-          <Button
-            icon={<CopyOutlined />}
-            onClick={onDuplicate}
-            disabled={isDeleted}>
-            Duplicate
-          </Button>
-          <Button icon={<DownloadOutlined />} onClick={onExport}>
-            Export
           </Button>
           <Button
             icon={<FilePdfOutlined />}
@@ -281,7 +312,7 @@ const AdvisoryOverview = React.memo(() => {
                 </div>
               </Descriptions.Item>
               <Descriptions.Item label="Status">
-                <StatusBadge status={advisory.status} />
+                <StatusBadge status={advisory.matter?.status} />
               </Descriptions.Item>
               <Descriptions.Item label="Request Date">
                 {advisory.requestDate
@@ -646,8 +677,17 @@ const buildTabItems = (advisoryId) => {
         </span>
       ),
       children: (
-        <div className="p-4 text-gray-400 text-sm">
-          Documents panel coming soon.
+        <div className="p-6 rounded-lg border border-slate-200 bg-slate-50">
+          <Title level={5}>Matter documents</Title>
+          <Paragraph type="secondary">
+            Advisory opinions, client instructions and supporting authorities
+            are stored with the shared matter record.
+          </Paragraph>
+          <Link
+            to={`/dashboard/matters/${advisoryId}?tab=documents`}
+            className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
+            Open matter documents
+          </Link>
         </div>
       ),
     },
@@ -678,15 +718,11 @@ const AdvisoryDetailPage = () => {
 
   const [activeTab, setActiveTab] = useState("overview");
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [completionLoading, setCompletionLoading] = useState(false);
 
   const advisory = useSelector(selectCurrentAdvisoryDetail);
   const loading = useSelector(selectAdvisoryLoading("fetchDetails"));
   const error = useSelector(selectAdvisoryError("fetchDetails"));
-
-  // Debug: Log advisoryId to verify it's coming from URL
-  useEffect(() => {
-    console.log("advisoryId (matterId) from URL:", matterId);
-  }, [matterId]);
 
   useEffect(() => {
     if (matterId) {
@@ -710,13 +746,38 @@ const AdvisoryDetailPage = () => {
     }
   }, [matterId, dispatch, navigate]);
 
-  const handleDuplicate = useCallback(() => {
-    message.info("Duplication feature coming soon");
-  }, []);
+  const handleRestore = useCallback(async () => {
+    try {
+      await dispatch(restoreAdvisoryDetails(matterId)).unwrap();
+      message.success("Advisory details restored");
+    } catch (restoreError) {
+      message.error(restoreError?.message || "Unable to restore advisory");
+    }
+  }, [dispatch, matterId]);
 
-  const handleExport = useCallback(() => {
-    message.info("Export feature coming soon");
-  }, []);
+  const handleComplete = useCallback(() => {
+    Modal.confirm({
+      title: "Complete this advisory matter?",
+      content:
+        "This will mark the linked Matter as completed and record the actual delivery date.",
+      okText: "Complete matter",
+      cancelText: "Cancel",
+      onOk: async () => {
+        setCompletionLoading(true);
+        try {
+          await dispatch(completeAdvisory({ matterId, data: {} })).unwrap();
+          message.success("Advisory matter completed");
+        } catch (completionError) {
+          message.error(
+            completionError?.message || "Unable to complete advisory matter",
+          );
+          throw completionError;
+        } finally {
+          setCompletionLoading(false);
+        }
+      },
+    });
+  }, [dispatch, matterId]);
 
   const handleDownloadPdf = useCallback(async () => {
     try {
@@ -809,9 +870,10 @@ const AdvisoryDetailPage = () => {
         advisory={advisory}
         onEdit={() => navigate(`/dashboard/matters/advisory/${matterId}/edit`)}
         onDelete={() => setDeleteModalVisible(true)}
-        onDuplicate={handleDuplicate}
-        onExport={handleExport}
+        onRestore={handleRestore}
         onDownloadPdf={handleDownloadPdf}
+        onComplete={handleComplete}
+        completionLoading={completionLoading}
         isDeleted={advisory.isDeleted}
       />
 

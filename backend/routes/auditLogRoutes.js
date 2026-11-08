@@ -133,12 +133,17 @@ router.get(
     const firmId = req.firmId;
     const { resourceType, resourceId } = req.params;
 
+    if (!mongoose.Types.ObjectId.isValid(resourceId)) {
+      return next(new AppError("Invalid resource ID format", 400));
+    }
+
     const logs = await AuditLog.find({
       firmId,
       resource: resourceType.toUpperCase(),
       resourceId: new mongoose.Types.ObjectId(resourceId),
     })
       .sort({ createdAt: -1 })
+      .limit(100)
       .populate("userId", "firstName lastName email role")
       .lean();
 
