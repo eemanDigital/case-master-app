@@ -24,12 +24,13 @@ import dayjs from "dayjs";
 import { useNavigate } from "react-router-dom";
 
 // Maps mirror the backend enums in backend/models/matterModel.js.
-// matterType: litigation | corporate | advisory | retainer | property | general
+// matterType: litigation | corporate | advisory | retainer | property | general | lower_court
 // priority:   low | medium | high | urgent
 // status:     active | pending | on-hold | completed | closed | archived
 //             | settled | withdrawn | won | lost
 const MATTER_TYPES = {
   litigation: { label: "Litigation", Icon: FileTextOutlined },
+  lower_court: { label: "Lower Court Case", Icon: BankOutlined },
   corporate: { label: "Corporate", Icon: BankOutlined },
   advisory: { label: "Advisory", Icon: BulbOutlined },
   retainer: { label: "Retainer", Icon: SafetyCertificateOutlined },
@@ -151,19 +152,26 @@ const MatterCard = memo(
     const officers = Array.isArray(matter.accountOfficer) ? matter.accountOfficer : [];
 
     const clientName = useMemo(() => {
-      if (!client) return null;
+      if (!client) return matter.lowerCourtCase?.clientContact?.name || "No client";
       return (
         client.companyName ||
         client.clientDetails?.company ||
         `${client.firstName || ""} ${client.lastName || ""}`.trim() ||
         null
       );
-    }, [client]);
+    }, [client, matter.lowerCourtCase?.clientContact?.name]);
 
     const clientInitials = useMemo(() => {
-      if (!client) return null;
+      if (!client) {
+        return matter.lowerCourtCase?.clientContact?.name
+          ?.split(/\s+/)
+          .slice(0, 2)
+          .map((part) => part[0] || "")
+          .join("")
+          .toUpperCase() || null;
+      }
       return `${client.firstName?.[0] || ""}${client.lastName?.[0] || ""}`.toUpperCase() || null;
-    }, [client]);
+    }, [client, matter.lowerCourtCase?.clientContact?.name]);
 
     const money = useMemo(
       () => formatCompactMoney(matter.estimatedValue, matter.currency || "NGN"),
@@ -215,11 +223,19 @@ const MatterCard = memo(
 
     const openDetail = useCallback(() => {
       if (onView?.(matter)) return;
+      if (matter.matterType === "lower_court") {
+        navigate(`/dashboard/matters/lower-court/${matter._id}`);
+        return;
+      }
       navigate(`/dashboard/matters/${matter._id}`);
     }, [matter, onView, navigate]);
 
     const openEdit = useCallback(() => {
       if (onEdit?.(matter)) return;
+      if (matter.matterType === "lower_court") {
+        navigate(`/dashboard/matters/lower-court/${matter._id}/edit`);
+        return;
+      }
       navigate(`/dashboard/matters/${matter._id}/edit`);
     }, [matter, onEdit, navigate]);
 
@@ -487,6 +503,9 @@ MatterCard.propTypes = {
     currency: PropTypes.string,
     isConfidential: PropTypes.bool,
     client: personShape,
+    lowerCourtCase: PropTypes.shape({
+      clientContact: PropTypes.shape({ name: PropTypes.string }),
+    }),
     accountOfficer: PropTypes.arrayOf(personShape),
   }).isRequired,
   onView: PropTypes.func,

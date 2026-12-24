@@ -57,6 +57,7 @@ const useMattersSelectOptions = (options = {}) => {
         litigationDetail: matter.litigationDetail,
         corporateDetail: matter.corporateDetail,
         propertyDetail: matter.propertyDetail,
+        lowerCourtCase: matter.lowerCourtCase,
       }),
     }),
     [includeDetails],

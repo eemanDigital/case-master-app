@@ -184,7 +184,13 @@ const MatterDetails = () => {
           <div className="flex gap-2">
             <Button
               icon={<EditOutlined />}
-              onClick={() => navigate(`/dashboard/matters/${id}/edit`)}
+              onClick={() =>
+                navigate(
+                  matter.matterType === "lower_court"
+                    ? `/dashboard/matters/lower-court/${id}/edit`
+                    : `/dashboard/matters/${id}/edit`,
+                )
+              }
               block
               size="small">
               Edit
@@ -226,7 +232,13 @@ const MatterDetails = () => {
       <Space wrap>
         <Button
           icon={<EditOutlined />}
-          onClick={() => navigate(`/dashboard/matters/${id}/edit`)}>
+          onClick={() =>
+            navigate(
+              matter.matterType === "lower_court"
+                ? `/dashboard/matters/lower-court/${id}/edit`
+                : `/dashboard/matters/${id}/edit`,
+            )
+          }>
           Edit
         </Button>
         <Button icon={<DeleteOutlined />} danger onClick={handleDelete}>
@@ -817,8 +829,11 @@ const MatterDetails = () => {
                         src={matter.client?.photo}
                         icon={<UserOutlined />}
                         className={isDarkMode ? "bg-blue-900" : "bg-blue-100"}>
-                        {matter.client?.firstName?.[0]}
-                        {matter.client?.lastName?.[0]}
+                        {matter.client?.firstName?.[0] ||
+                          matter.lowerCourtCase?.clientContact?.name?.[0]}
+                        {matter.client?.lastName?.[0] ||
+                          matter.lowerCourtCase?.clientContact?.name
+                            ?.split(/\s+/)[1]?.[0]}
                       </Avatar>
                       <div className="flex-1 min-w-0">
                         <Title
@@ -826,27 +841,34 @@ const MatterDetails = () => {
                           className={`mb-1 truncate ${
                             isDarkMode ? "dark:text-gray-100" : ""
                           }`}>
-                          {matter.client?.firstName} {matter.client?.lastName}
+                          {matter.client
+                            ? `${matter.client.firstName || ""} ${matter.client.lastName || ""}`.trim()
+                            : matter.lowerCourtCase?.clientContact?.name ||
+                              "No registered client"}
                         </Title>
                         <Space direction="vertical" size={2}>
-                          {matter.client?.email && (
+                          {(matter.client?.email ||
+                            matter.lowerCourtCase?.clientContact?.email) && (
                             <Text
                               type="secondary"
                               className={`flex items-center gap-1 text-xs sm:text-sm ${
                                 isDarkMode ? "dark:text-gray-400" : ""
                               }`}>
                               <MailOutlined />
-                              {matter.client?.email}
+                              {matter.client?.email ||
+                                matter.lowerCourtCase?.clientContact?.email}
                             </Text>
                           )}
-                          {matter.client?.phone && (
+                          {(matter.client?.phone ||
+                            matter.lowerCourtCase?.clientContact?.phone) && (
                             <Text
                               type="secondary"
                               className={`flex items-center gap-1 text-xs sm:text-sm ${
                                 isDarkMode ? "dark:text-gray-400" : ""
                               }`}>
                               <PhoneOutlined />
-                              {matter.client?.phone}
+                              {matter.client?.phone ||
+                                matter.lowerCourtCase?.clientContact?.phone}
                             </Text>
                           )}
                         </Space>

@@ -74,6 +74,9 @@ const SideBar = ({ isMobile, closeDrawer, collapsed }) => {
     else if (path.includes("/dashboard/matters/litigation")) {
       setSelectedKeys(["litigation"]);
       setOpenKeys(["matters"]);
+    } else if (path.includes("/dashboard/matters/lower-court")) {
+      setSelectedKeys(["lower-court"]);
+      setOpenKeys(["matters"]);
     } else if (path.includes("/dashboard/matters/corporate")) {
       setSelectedKeys(["corporate"]);
       setOpenKeys(["matters"]);
@@ -205,6 +208,12 @@ const SideBar = ({ isMobile, closeDrawer, collapsed }) => {
                 icon: <AuditOutlined />,
                 label: "Litigation",
                 path: "/dashboard/matters/litigation",
+              },
+              {
+                key: "lower-court",
+                icon: <BankOutlined />,
+                label: "Lower Courts & Tribunals",
+                path: "/dashboard/matters/lower-court",
               },
               {
                 key: "corporate",

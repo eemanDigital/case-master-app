@@ -11,6 +11,7 @@ const {
   RetainerDetail,
   GeneralDetail,
 } = require("../models/retainerAndGeneralDetailModel");
+const LowerCourtCase = require("../models/lowerCourtCaseModel");
 const catchAsync = require("../utils/catchAsync");
 const AppError = require("../utils/appError");
 const { dispatch } = require("../utils/automationEngine");
@@ -31,6 +32,7 @@ const DETAIL_MODEL_MAP = {
   property: PropertyDetail,
   retainer: RetainerDetail,
   general: GeneralDetail,
+  lower_court: LowerCourtCase,
 };
 
 // ============================================
@@ -66,6 +68,7 @@ const populateDetailByType = async (matter) => {
     property: "propertyDetail",
     retainer: "retainerDetail",
     general: "generalDetail",
+    lower_court: "lowerCourtCase",
   };
 
   const detailField = detailFieldMap[matter.matterType];
@@ -96,6 +99,11 @@ exports.createMatter = catchAsync(async (req, res, next) => {
   const DetailModel = getDetailModel(matterType);
   if (!DetailModel) {
     return next(new AppError(`Invalid matter type: ${matterType}`, 400));
+  }
+  if (matterType === "lower_court" && !detailData) {
+    return next(
+      new AppError("Lower-court case details are required", 400),
+    );
   }
 
   // Start a session for transaction
@@ -348,6 +356,7 @@ exports.updateMatter = catchAsync(async (req, res, next) => {
       buildFirmQuery(req, { _id: id }),
       {
         ...matterData,
+        matterType: existingMatter.matterType,
         lastModifiedBy: req.user._id,
         lastActivityDate: Date.now(),
       },

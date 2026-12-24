@@ -41,6 +41,7 @@ const MATTER_TYPE_OPTIONS = [
   { value: "advisory", label: "Advisory" },
   { value: "retainer", label: "Retainer" },
   { value: "general", label: "General" },
+  { value: "lower_court", label: "Lower Court Case" },
   { value: "other", label: "Other" },
 ];
 

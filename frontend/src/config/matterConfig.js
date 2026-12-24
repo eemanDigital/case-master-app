@@ -8,6 +8,7 @@ export const MATTER_CONFIG = {
     { value: "retainer", label: "Retainer", color: "purple", icon: "📋" },
     { value: "property", label: "Property", color: "orange", icon: "🏠" },
     { value: "general", label: "General", color: "gray", icon: "📁" },
+    { value: "lower_court", label: "Lower Court Case", color: "cyan", icon: "🏛️" },
   ],
 
   // Status Options - MATCHES BACKEND ENUM
@@ -91,6 +92,8 @@ export const MATTER_CONFIG = {
       // Other
       { value: "other", label: "Other" },
     ],
+
+    lower_court: [{ value: "other", label: "Lower Court Case" }],
 
     // CORPORATE - Must match backend enum exactly
     corporate: [

@@ -85,6 +85,9 @@ const MatterDetails = lazy(() => import("./pages/matters/MatterDetails.jsx"));
 const MatterFormContainer = lazy(
   () => import("./components/matters/MatterForm/MatterFormContainer.jsx"),
 );
+const LowerCourtCases = lazy(
+  () => import("./pages/lowerCourt/LowerCourtCases.jsx"),
+);
 // Litigation Management
 const LitigationDashboardPage = lazy(
   () => import("./pages/dashboard/litigation/LitigationDashboardPage"),
@@ -692,6 +695,48 @@ const router = createBrowserRouter(
               </Suspense>
             }
           />
+          <Route path="matters/lower-court">
+            <Route
+              index
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <ProtectedStaffRoute>
+                    <LowerCourtCases />
+                  </ProtectedStaffRoute>
+                </Suspense>
+              }
+            />
+            <Route
+              path="create"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <ProtectedStaffRoute>
+                    <LowerCourtCases />
+                  </ProtectedStaffRoute>
+                </Suspense>
+              }
+            />
+            <Route
+              path=":caseId"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <ProtectedStaffRoute>
+                    <LowerCourtCases />
+                  </ProtectedStaffRoute>
+                </Suspense>
+              }
+            />
+            <Route
+              path=":caseId/edit"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <ProtectedStaffRoute>
+                    <LowerCourtCases />
+                  </ProtectedStaffRoute>
+                </Suspense>
+              }
+            />
+          </Route>
           <Route
             path="matters/:id"
             element={

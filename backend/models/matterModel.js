@@ -99,6 +99,7 @@ const matterSchema = new mongoose.Schema(
           "retainer",
           "property",
           "general",
+          "lower_court",
         ],
         message: "Invalid matter type",
       },
@@ -218,7 +219,13 @@ const matterSchema = new mongoose.Schema(
     client: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: [true, "Client is required"],
+      required: function () {
+        const update =
+          typeof this.getUpdate === "function" ? this.getUpdate() : {};
+        const matterType =
+          this.matterType || update.matterType || update.$set?.matterType;
+        return matterType !== "lower_court";
+      },
       index: true,
     },
 
@@ -508,6 +515,13 @@ matterSchema.virtual("generalDetail", {
   justOne: true,
 });
 
+matterSchema.virtual("lowerCourtCase", {
+  ref: "LowerCourtCase",
+  foreignField: "matterId",
+  localField: "_id",
+  justOne: true,
+});
+
 // Virtual populate for documents
 matterSchema.virtual("documents", {
   ref: "File",
@@ -659,6 +673,7 @@ matterSchema.methods.getDetailModel = function () {
     retainer: "RetainerDetail",
     property: "PropertyDetail",
     general: "GeneralDetail",
+    lower_court: "LowerCourtCase",
   };
   return detailModelMap[this.matterType];
 };

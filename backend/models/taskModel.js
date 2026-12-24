@@ -119,7 +119,7 @@ const taskSchema = new mongoose.Schema(
     // Store matter type for quick filtering (litigation, corporate, property, etc.)
     matterType: {
       type: String,
-      enum: ["litigation", "corporate", "advisory", "retainer", "property", "general", "other"],
+      enum: ["litigation", "corporate", "advisory", "retainer", "property", "general", "lower_court", "other"],
       default: "other",
     },
     // For litigation-specific tasks: link to LitigationDetail

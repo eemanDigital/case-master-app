@@ -509,7 +509,9 @@ const MatterForm = memo(
                     ]}>
                     <Select
                       placeholder="Select matter type"
-                      options={MATTER_CONFIG.MATTER_TYPES}
+                      options={MATTER_CONFIG.MATTER_TYPES.filter(
+                        (type) => type.value !== "lower_court",
+                      )}
                       onChange={handleMatterTypeChange}
                       disabled={Boolean(presetMatterType)}
                       allowClear={false}

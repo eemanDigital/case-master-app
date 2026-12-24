@@ -421,7 +421,11 @@ const MatterListView = () => {
             type="link"
             onClick={(e) => {
               e.stopPropagation();
-              navigate(`/dashboard/matters/${record._id}`);
+              navigate(
+                record.matterType === "lower_court"
+                  ? `/dashboard/matters/lower-court/${record._id}`
+                  : `/dashboard/matters/${record._id}`,
+              );
             }}
             className="p-0 font-mono font-semibold text-left h-auto">
             {text}
@@ -497,16 +501,16 @@ const MatterListView = () => {
       key: "matterType",
       width: 100,
       responsive: ["sm"],
-      render: (type) => (
-        <Tag
-          color={
-            MATTER_CONFIG.MATTER_TYPES.find((t) => t.value === type)?.color ||
-            "default"
-          }
-          className="capitalize">
-          {screens.xs ? type.charAt(0).toUpperCase() : type}
-        </Tag>
-      ),
+      render: (type) => {
+        const matterType = MATTER_CONFIG.MATTER_TYPES.find(
+          (option) => option.value === type,
+        );
+        return (
+          <Tag color={matterType?.color || "default"}>
+            {matterType?.label || type}
+          </Tag>
+        );
+      },
     },
     {
       title: "Status",
@@ -576,8 +580,18 @@ const MatterListView = () => {
         <MatterRowActions
           menuItems={buildRowMenu({
             record,
-            onView: (r) => navigate(`/dashboard/matters/${r._id}`),
-            onEdit: (r) => navigate(`/dashboard/matters/${r._id}/edit`),
+            onView: (r) =>
+              navigate(
+                r.matterType === "lower_court"
+                  ? `/dashboard/matters/lower-court/${r._id}`
+                  : `/dashboard/matters/${r._id}`,
+              ),
+            onEdit: (r) =>
+              navigate(
+                r.matterType === "lower_court"
+                  ? `/dashboard/matters/lower-court/${r._id}/edit`
+                  : `/dashboard/matters/${r._id}/edit`,
+              ),
             onDelete: (r) => handleDeleteMatter(r._id),
             extraItems: [
               {
@@ -788,7 +802,11 @@ const MatterListView = () => {
                   onRow={(record) => ({
                     onClick: (e) => {
                       if (!e.target.closest(".ant-checkbox-wrapper")) {
-                        navigate(`/dashboard/matters/${record._id}`);
+                        navigate(
+                          record.matterType === "lower_court"
+                            ? `/dashboard/matters/lower-court/${record._id}`
+                            : `/dashboard/matters/${record._id}`,
+                        );
                       }
                     },
                     className:

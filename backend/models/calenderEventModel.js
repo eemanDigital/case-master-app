@@ -176,7 +176,7 @@ const calendarEventSchema = new mongoose.Schema(
 
     matterType: {
       type: String,
-      enum: ["litigation", "corporate", "advisory", "property", "retainer", "general"],
+      enum: ["litigation", "corporate", "advisory", "property", "retainer", "general", "lower_court"],
       // Denormalized for quick filtering
     },
 
