@@ -1120,6 +1120,16 @@ body {
   overflow-wrap: anywhere;
 }
 
+.corporate-details .corporate-overview-descriptions .ant-descriptions-item-label,
+.corporate-details .corporate-overview-descriptions .ant-descriptions-item-content {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.corporate-details .corporate-overview-descriptions .ant-descriptions-item-label {
+  width: 180px;
+}
+
 .matter-table-card {
   min-width: 0;
 }

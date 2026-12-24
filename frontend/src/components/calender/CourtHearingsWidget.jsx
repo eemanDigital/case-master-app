@@ -7,7 +7,21 @@ import React, {
   useRef,
 } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { Modal, Form, Input, Select, Tag, Empty, Button, Avatar, Tooltip, DatePicker, message, Alert } from "antd";
+import {
+  AutoComplete,
+  Modal,
+  Form,
+  Input,
+  Checkbox,
+  Tag,
+  Empty,
+  Button,
+  Avatar,
+  Tooltip,
+  DatePicker,
+  message,
+  Alert,
+} from "antd";
 import {
   CalendarOutlined,
   ClockCircleOutlined,
@@ -31,6 +45,10 @@ import {
 } from "../../redux/features/litigation/litigationSlice";
 import { getAllEvents } from "../../redux/features/calender/calenderSlice";
 import { formatName } from "../../utils/formatters";
+import {
+  HEARING_OUTCOME_OPTIONS,
+  isAdjournedOutcome,
+} from "../../utils/hearingOptions";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
@@ -53,22 +71,6 @@ const VIEW = {
   HEARING_NOTICE: "hearing_notice",
 };
 
-const OUTCOME_OPTIONS = [
-  { value: "adjourned", label: "Adjourned" },
-  { value: "part_heard", label: "Part Heard" },
-  { value: "judgment_reserved", label: "Judgment Reserved" },
-  { value: "struck_out", label: "Struck Out" },
-  { value: "settled", label: "Settled" },
-  { value: "dismissed", label: "Dismissed" },
-  { value: "decided", label: "Decided" },
-  { value: "mention_only", label: "Mention Only" },
-  { value: "hearing_of_witness", label: "Hearing of Witness" },
-  { value: "cross_examination", label: "Cross Examination" },
-  { value: "no_sitting", label: "No Sitting" },
-  { value: "other", label: "Other" },
-];
-
-const REQUIRES_ADJOURNED_DATE = "adjourned";
 const ITEMS_PER_PAGE = 5;
 const VIRTUALIZATION_THRESHOLD = 20;
 
@@ -528,6 +530,10 @@ const HearingDetailModal = React.memo(({ hearing, open, onClose }) => {
   );
   const [reportForm] = Form.useForm();
   const adjournedDateValue = Form.useWatch("adjournedDate", reportForm);
+  const dateToBeCommunicated = Form.useWatch(
+    "dateToBeCommunicated",
+    reportForm,
+  );
 
   // FIX 6: `autoFetch` was previously wired to `open` (a boolean), which is
   // correct, but the hook is also called unconditionally — good. No change
@@ -574,13 +580,15 @@ const HearingDetailModal = React.memo(({ hearing, open, onClose }) => {
   const hasChangedAdjournedDate = Boolean(
     hasReport &&
       hearing?.outcome &&
-      (hearing.nextHearingDate
-        ? !adjournedDateValue ||
-          !dayjs(hearing.nextHearingDate).isSame(adjournedDateValue)
-        : Boolean(adjournedDateValue)),
+      (Boolean(dateToBeCommunicated) !==
+        Boolean(hearing.dateToBeCommunicated) ||
+        (hearing.nextHearingDate
+          ? !adjournedDateValue ||
+            !dayjs(hearing.nextHearingDate).isSame(adjournedDateValue)
+          : Boolean(adjournedDateValue))),
   );
 
-  const requiresAdjournedDate = selectedOutcome === REQUIRES_ADJOURNED_DATE;
+  const requiresAdjournedDate = isAdjournedOutcome(selectedOutcome);
 
   // FIX 7: Also reset selectedOutcome to the hearing's current outcome when
   // the modal opens or the hearing changes, not just on close. This ensures
@@ -592,6 +600,9 @@ const HearingDetailModal = React.memo(({ hearing, open, onClose }) => {
       reportForm.setFieldsValue({
         outcome: hasReport ? hearing.outcome ?? undefined : undefined,
         notes: hasReport ? hearing.notes ?? undefined : undefined,
+        dateToBeCommunicated: hasReport
+          ? Boolean(hearing.dateToBeCommunicated)
+          : false,
         adjournedDate:
           hasReport && hearing.nextHearingDate
             ? dayjs(hearing.nextHearingDate)
@@ -612,9 +623,12 @@ const HearingDetailModal = React.memo(({ hearing, open, onClose }) => {
       message.error("Cannot edit outcome for future hearings");
       return;
     }
+    const isAdjournment = isAdjournedOutcome(values.outcome);
     const hearingData = {
       outcome: values.outcome,
       notes: values.notes || "",
+      dateToBeCommunicated:
+        isAdjournment && Boolean(values.dateToBeCommunicated),
       ...(isNextSession
         ? {
             date: dayjs(displayDate).toISOString(),
@@ -626,8 +640,12 @@ const HearingDetailModal = React.memo(({ hearing, open, onClose }) => {
             ),
           }
         : {}),
-      ...(values.outcome === REQUIRES_ADJOURNED_DATE && values.adjournedDate
-        ? { nextHearingDate: values.adjournedDate.toISOString() }
+      ...(isAdjournment
+        ? {
+            nextHearingDate: values.dateToBeCommunicated
+              ? null
+              : values.adjournedDate?.toISOString(),
+          }
         : {}),
       ...(hasChangedAdjournedDate
         ? { nextHearingDateReason: values.nextHearingDateReason }
@@ -917,7 +935,7 @@ const HearingDetailModal = React.memo(({ hearing, open, onClose }) => {
                     setActivePanel("none");
                     reportForm.resetFields();
                     // FIX 9: Re-sync selectedOutcome after cancelling so that
-                    // if the user had changed the Select while editing, the
+                    // if the user had changed the outcome while editing, the
                     // "Adjourned To" field disappears again correctly.
                     setSelectedOutcome(hearing.outcome ?? null);
                   }}
@@ -946,40 +964,60 @@ const HearingDetailModal = React.memo(({ hearing, open, onClose }) => {
                   <Form.Item
                     name="outcome"
                     label="Outcome"
-                    rules={[{ required: true, message: "Select an outcome" }]}>
-                    <Select
-                      placeholder="What was the outcome?"
-                      options={OUTCOME_OPTIONS}
+                    rules={[
+                      {
+                        required: true,
+                        whitespace: true,
+                        message: "Enter or select an outcome",
+                      },
+                    ]}>
+                    <AutoComplete
+                      placeholder="Choose or enter the court's outcome"
+                      options={HEARING_OUTCOME_OPTIONS}
+                      filterOption={(input, option) =>
+                        option.label.toLowerCase().includes(input.toLowerCase())
+                      }
                       onChange={setSelectedOutcome}
+                      maxLength={200}
                       disabled={editPerms.isFuture}
                     />
                   </Form.Item>
 
                   {requiresAdjournedDate && (
-                    <Form.Item
-                      name="adjournedDate"
-                      label="Adjourned To"
-                      rules={[
-                        {
-                          required: true,
-                          message: "Date required for 'Adjourned' outcome",
-                        },
-                      ]}>
-                      <DatePicker
-                        showTime
-                        style={{ width: "100%" }}
-                        format="DD/MM/YYYY HH:mm"
-                        // FIX 10: Pre-populate adjournedDate from nextHearingDate
-                        // when the outcome is already "adjourned" so the user
-                        // sees the current adjourned date and can update it.
-                        defaultValue={
-                          hearing.outcome === REQUIRES_ADJOURNED_DATE &&
-                          hearing.nextHearingDate
-                            ? dayjs(hearing.nextHearingDate)
-                            : undefined
-                        }
-                      />
-                    </Form.Item>
+                    <>
+                      <Form.Item
+                        name="dateToBeCommunicated"
+                        valuePropName="checked">
+                        <Checkbox disabled={editPerms.isFuture}>
+                          Next date to be communicated later (Adjourned sine
+                          die)
+                        </Checkbox>
+                      </Form.Item>
+                      {!dateToBeCommunicated && (
+                        <Form.Item
+                          name="adjournedDate"
+                          label="Adjourned To"
+                          rules={[
+                            {
+                              required: true,
+                              message: "Enter the next date or mark it TBC",
+                            },
+                          ]}>
+                          <DatePicker
+                            showTime
+                            style={{ width: "100%" }}
+                            format="DD/MM/YYYY HH:mm"
+                            defaultValue={
+                              isAdjournedOutcome(hearing.outcome) &&
+                              hearing.nextHearingDate
+                                ? dayjs(hearing.nextHearingDate)
+                                : undefined
+                            }
+                            disabled={editPerms.isFuture}
+                          />
+                        </Form.Item>
+                      )}
+                    </>
                   )}
 
                   {hasChangedAdjournedDate && (

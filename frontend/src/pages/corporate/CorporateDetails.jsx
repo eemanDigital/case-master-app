@@ -455,12 +455,12 @@ const CorporateDetails = () => {
             <TabPane tab="Overview" key="overview">
               <Row gutter={16}>
                 {/* Left Column - Basic Info */}
-                <Col xs={24} lg={16}>
+                <Col xs={24} lg={24} xl={18}>
                   <Card title="Transaction Details" className="mb-6">
                     <Descriptions
-                      column={{ xs: 1, sm: 2 }}
+                      column={{ xs: 1, xl: 2 }}
                       bordered
-                      className="matter-detail-descriptions">
+                      className="matter-detail-descriptions corporate-overview-descriptions">
                       <Descriptions.Item label="Transaction Type" span={2}>
                         <Tag color={transactionTypeConfig?.color}>
                           {transactionTypeConfig?.icon}{" "}
@@ -677,7 +677,7 @@ const CorporateDetails = () => {
                 </Col>
 
                 {/* Right Column - Quick Actions & Timeline */}
-                <Col xs={24} lg={8}>
+                <Col xs={24} lg={24} xl={6}>
                   {/* Quick Actions */}
                   <Card title="Quick Actions" className="mb-6">
                     <Space direction="vertical" className="w-full">

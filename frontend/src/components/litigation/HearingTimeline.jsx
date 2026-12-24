@@ -1,6 +1,24 @@
 import LoadingSpinner from "../LoadingSpinner.jsx";
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { Card, Button, Modal, Form, Input, DatePicker, Select, Space, Empty, Divider, message, Checkbox, Alert, Tag, Tooltip, Progress } from "antd";
+import {
+  AutoComplete,
+  Card,
+  Button,
+  Modal,
+  Form,
+  Input,
+  DatePicker,
+  Select,
+  Space,
+  Empty,
+  Divider,
+  message,
+  Checkbox,
+  Alert,
+  Tag,
+  Tooltip,
+  Progress,
+} from "antd";
 import {
   PlusOutlined,
   CalendarOutlined,
@@ -43,41 +61,16 @@ import {
   getPhaseInfo,
   GRACE_PERIOD_HOURS,
 } from "../../utils/hearingPhase";
+import {
+  HEARING_OUTCOME_OPTIONS,
+  HEARING_PURPOSE_OPTIONS,
+  isAdjournedOutcome,
+} from "../../utils/hearingOptions";
 
 export { getPhaseInfo, GRACE_PERIOD_HOURS };
 
 const { TextArea } = Input;
 const { confirm } = Modal;
-
-// ─── OPTIONS ────────────────────────────────────────────────────────────────
-
-const OUTCOME_OPTIONS = [
-  { value: "adjourned", label: "Adjourned", color: "orange" },
-  { value: "part_heard", label: "Part Heard", color: "blue" },
-  { value: "judgment_reserved", label: "Judgment Reserved", color: "purple" },
-  { value: "struck_out", label: "Struck Out", color: "red" },
-  { value: "settled", label: "Settled", color: "green" },
-  { value: "dismissed", label: "Dismissed", color: "red" },
-  { value: "decided", label: "Decided", color: "green" },
-  { value: "mention_only", label: "Mention Only", color: "cyan" },
-  { value: "hearing_of_witness", label: "Hearing of Witness", color: "blue" },
-  { value: "cross_examination", label: "Cross Examination", color: "purple" },
-  { value: "no_sitting", label: "No Sitting", color: "default" },
-  { value: "other", label: "Other", color: "default" },
-];
-
-const PURPOSE_OPTIONS = [
-  { value: "mention", label: "Mention" },
-  { value: "hearing", label: "Hearing" },
-  { value: "trial", label: "Trial" },
-  { value: "ruling", label: "Ruling" },
-  { value: "judgment", label: "Judgment" },
-  { value: "cross_examination", label: "Cross Examination" },
-  { value: "address", label: "Address" },
-  { value: "settlement", label: "Settlement" },
-];
-
-const REQUIRES_ADJOURNED_DATE = "adjourned";
 
 // ─── PHASE BANNER ───────────────────────────────────────────────────────────
 
@@ -571,7 +564,7 @@ const HearingTimeline = ({
   const handleSubmit = useCallback(
     async (values) => {
       if (
-        values.outcome === REQUIRES_ADJOURNED_DATE &&
+        isAdjournedOutcome(values.outcome) &&
         !values.nextHearingDate &&
         !values.dateToBeCommunicated
       ) {
@@ -639,7 +632,7 @@ const HearingTimeline = ({
     form.resetFields();
   }, [form]);
 
-  const requiresAdjournedDate = selectedOutcome === REQUIRES_ADJOURNED_DATE;
+  const requiresAdjournedDate = isAdjournedOutcome(selectedOutcome);
 
   // KEY FIX: Pass nextHearingDate as third arg
   const currentPhaseInfo = useMemo(
@@ -980,13 +973,20 @@ const HearingTimeline = ({
                 />
               </Form.Item>
 
-              <Form.Item name="purpose" label="Purpose">
-                <Select
-                  placeholder="Select purpose"
-                  options={PURPOSE_OPTIONS}
+              <Form.Item
+                name="purpose"
+                label="Purpose"
+                extra="Choose a common Nigerian court-process suggestion or enter the wording used by the court.">
+                <AutoComplete
+                  placeholder="Choose or enter hearing purpose"
+                  options={HEARING_PURPOSE_OPTIONS}
+                  maxLength={120}
                   allowClear
                   size={isMobile ? "middle" : "large"}
                   disabled={isModalLocked && !isPrivileged}
+                  filterOption={(input, option) =>
+                    option.label.toLowerCase().includes(input.toLowerCase())
+                  }
                 />
               </Form.Item>
 
@@ -1179,10 +1179,14 @@ const HearingTimeline = ({
                       message: "Outcome is required when filing report",
                     },
                   ]}>
-                  <Select
-                    placeholder="What was the outcome?"
-                    options={OUTCOME_OPTIONS}
+                  <AutoComplete
+                    placeholder="Choose or enter the court's outcome"
+                    options={HEARING_OUTCOME_OPTIONS}
+                    filterOption={(input, option) =>
+                      option.label.toLowerCase().includes(input.toLowerCase())
+                    }
                     onChange={setSelectedOutcome}
+                    maxLength={200}
                     size="large"
                     disabled={!canEditReportFields}
                     allowClear

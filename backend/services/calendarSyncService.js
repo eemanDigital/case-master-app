@@ -147,16 +147,18 @@ class CalendarSyncService {
       if (purposeLower.includes("mention")) {
         eventType = "mention";
         hearingTypeValue = "mention";
-      } else if (purposeLower.includes("trial")) {
-        hearingTypeValue = "trial";
+      } else if (purposeLower.includes("appeal")) {
+        hearingTypeValue = "appeal";
       } else if (purposeLower.includes("ruling")) {
         hearingTypeValue = "ruling";
       } else if (purposeLower.includes("judgment")) {
         hearingTypeValue = "judgment";
-      } else if (purposeLower.includes("preliminary")) {
+      } else if (
+        /\b(preliminary|pre[- ]?trial|case management|motion|application|bail|objection|arraignment|plea)\b/.test(
+          purposeLower.replace(/_/g, " "),
+        )
+      ) {
         hearingTypeValue = "preliminary";
-      } else if (purposeLower.includes("appeal")) {
-        hearingTypeValue = "appeal";
       } else {
         hearingTypeValue = "trial"; // Default for "hearing" event type
       }

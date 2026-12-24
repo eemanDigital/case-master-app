@@ -34,6 +34,10 @@ const litigationService =
 const hasOwn = (value, key) =>
   Object.prototype.hasOwnProperty.call(value, key);
 
+const isAdjournedOutcome = (outcome) =>
+  typeof outcome === "string" &&
+  /\badjourn(?:ed|ment)?(?:\b|[_-])/i.test(outcome);
+
 const sameHearingValue = (current, incoming, field) => {
   if (current == null || incoming == null) {
     return current == null && incoming == null;
@@ -803,7 +807,7 @@ exports.addHearing = catchAsync(async (req, res, next) => {
     }
 
     if (
-      hearingData.outcome === "adjourned" &&
+      isAdjournedOutcome(hearingData.outcome) &&
       !hearingData.nextHearingDate &&
       !hearingData.dateToBeCommunicated
     ) {
@@ -1375,7 +1379,7 @@ exports.updateHearing = catchAsync(async (req, res, next) => {
 
   // RULE 3: Adjourned outcome requires next hearing date or date to be communicated
   if (
-    effectiveOutcome === "adjourned" &&
+    isAdjournedOutcome(effectiveOutcome) &&
     !effectiveNextHearingDate &&
     !effectiveDateToBeCommunicated
   ) {
