@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { message } from "antd";
 import dayjs from "dayjs";
@@ -35,6 +35,7 @@ export const useCalendarEvents = (params = {}) => {
   const { events, loading, error, operationStatus } = useSelector(
     (state) => state.calendar,
   );
+  const requestedParamsKey = useRef(null);
 
   const [filters, setFilters] = useState({
     search: "",
@@ -47,6 +48,9 @@ export const useCalendarEvents = (params = {}) => {
 
   // Fetch events on mount or when params change
   useEffect(() => {
+    const paramsKey = JSON.stringify(params);
+    if (requestedParamsKey.current === paramsKey) return;
+    requestedParamsKey.current = paramsKey;
     dispatch(getAllEvents({ ...params, includeHearings: true }));
   }, [dispatch, JSON.stringify(params)]);
 
@@ -129,7 +133,7 @@ export const useCalendarEvents = (params = {}) => {
 
   // Refresh events
   const refresh = useCallback(() => {
-    dispatch(getAllEvents(params));
+    dispatch(getAllEvents({ ...params, _forceRefresh: true }));
   }, [dispatch, params]);
 
   return {

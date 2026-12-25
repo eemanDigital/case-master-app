@@ -37,6 +37,7 @@ import {
   updateMatter,
 } from "../../redux/features/matter/matterSlice";
 import useUserSelectOptions from "../../hooks/useUserSelectOptions";
+import HearingTimeline from "../../components/litigation/HearingTimeline";
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -721,6 +722,16 @@ const LowerCourtCases = () => {
                 </Descriptions.Item>
               )}
             </Descriptions>
+            <div className="mt-6">
+              <Title level={5} className="!mb-3">
+                Hearing schedule and reports
+              </Title>
+              <HearingTimeline
+                matterId={activeMatter._id}
+                hearings={activeMatter.lowerCourtCase?.hearings || []}
+                matterDetails={activeMatter.lowerCourtCase}
+              />
+            </div>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button onClick={closeModal}>Close</Button>
               <Button

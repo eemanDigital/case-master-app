@@ -667,7 +667,7 @@ const HearingDetailModal = React.memo(({ hearing, open, onClose }) => {
       }
       message.success("Hearing report filed and calendar synced");
       dispatch(fetchUpcomingHearings({ range: "all", limit: 50 }));
-      dispatch(getAllEvents({}));
+      dispatch(getAllEvents({ _forceRefresh: true }));
       setActivePanel("none");
       onClose();
     } catch (error) {

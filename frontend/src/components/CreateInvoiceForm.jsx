@@ -209,7 +209,13 @@ const CreateInvoiceForm = () => {
                 <Form.Item
                   label="Select Matter"
                   name="matter"
-                  tooltip="Optional — pick the matter this work belongs to">
+                  tooltip="Required when billing work performed for a matter"
+                  rules={[
+                    {
+                      required: true,
+                      message: "Please select the matter this invoice belongs to",
+                    },
+                  ]}>
                   <Select
                     placeholder={
                       selectedClient

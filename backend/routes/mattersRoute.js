@@ -148,6 +148,12 @@ matterRouter.get(
   matterController.validateMatterNumber,
 );
 
+matterRouter.get(
+  "/:id/billing/summary",
+  matterController.checkMatterAccess,
+  matterController.getMatterBillingSummary,
+);
+
 // ============================================
 // GRANULAR PERMISSION ROUTES (Refactored)
 // ============================================

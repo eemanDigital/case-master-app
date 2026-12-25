@@ -82,8 +82,23 @@ paymentSchema.pre("save", async function (next) {
     return next(new Error("Invalid invoice reference"));
   }
 
-  if (this.status === "completed" && this.amount > invoice.balance) {
-    return next(new Error("Payment exceeds remaining balance"));
+  if (this.status === "completed") {
+    const otherPayments = await mongoose
+      .model("Payment")
+      .aggregate([
+        {
+          $match: {
+            invoice: invoice._id,
+            status: "completed",
+            ...(this.isNew ? {} : { _id: { $ne: this._id } }),
+          },
+        },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]);
+    const existingCompletedAmount = otherPayments[0]?.total || 0;
+    if (existingCompletedAmount + this.amount > invoice.total) {
+      return next(new Error("Payment exceeds remaining balance"));
+    }
   }
 
   if (invoice.client.toString() !== this.client.toString()) {

@@ -6,6 +6,7 @@ const {
 const BlockedDate = require("../models/blockedDateModel");
 const Matter = require("../models/matterModel");
 const LitigationDetail = require("../models/litigationDetailModel");
+const LowerCourtCase = require("../models/lowerCourtCaseModel");
 const catchAsync = require("../utils/catchAsync");
 const AppError = require("../utils/appError");
 const dayjs = require("dayjs");
@@ -251,9 +252,24 @@ async function injectHearingEvents(firmId, userId, { startDate, endDate, matter 
   const detailFilter = { firmId, isDeleted: false };
   if (matter) detailFilter.matterId = matter;
 
-  const details = await LitigationDetail.find(detailFilter)
-    .select("matterId suitNo courtName courtNo courtLocation state judge hearings")
-    .lean();
+  const [litigationDetails, lowerCourtDetails] = await Promise.all([
+    LitigationDetail.find(detailFilter)
+      .select("matterId suitNo courtName courtNo courtLocation state judge hearings")
+      .lean(),
+    LowerCourtCase.find(detailFilter)
+      .select("matterId suitNumber courtName courtRoom state division lga hearings")
+      .lean(),
+  ]);
+
+  const details = [
+    ...litigationDetails,
+    ...lowerCourtDetails.map((detail) => ({
+      ...detail,
+      suitNo: detail.suitNumber,
+      courtNo: detail.courtRoom,
+      courtLocation: [detail.division, detail.lga].filter(Boolean).join(", "),
+    })),
+  ];
 
   // Fetch matter titles for display
   const matterIds = [...new Set(details.map((d) => d.matterId).filter(Boolean))];

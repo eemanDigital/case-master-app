@@ -349,6 +349,22 @@ const matterSchema = new mongoose.Schema(
       uppercase: true,
     },
 
+    billingSummary: {
+      billedAmount: { type: Number, default: 0, min: 0 },
+      amountPaid: { type: Number, default: 0, min: 0 },
+      outstandingBalance: { type: Number, default: 0, min: 0 },
+      invoiceCount: { type: Number, default: 0, min: 0 },
+      paymentCount: { type: Number, default: 0, min: 0 },
+      overdueBalance: { type: Number, default: 0, min: 0 },
+      status: {
+        type: String,
+        enum: ["no_billing", "unpaid", "partially_paid", "paid", "overdue"],
+        default: "no_billing",
+      },
+      lastPaymentDate: Date,
+      syncedAt: Date,
+    },
+
     // ============================================
     // FLAGS & METADATA
     // ============================================

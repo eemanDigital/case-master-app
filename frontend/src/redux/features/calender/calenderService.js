@@ -1,5 +1,16 @@
 import apiService from "../../../services/api";
 
+const eventRequestCache = new Map();
+const eventRequestInFlight = new Map();
+const EVENT_CACHE_TTL_MS = 5_000;
+
+const buildEventRequestKey = (params) =>
+  JSON.stringify(
+    Object.entries(params)
+      .filter(([key, value]) => key !== "_forceRefresh" && value != null)
+      .sort(([keyA], [keyB]) => keyA.localeCompare(keyB)),
+  );
+
 // ============================================
 // CALENDAR EVENTS API SERVICE
 // ============================================
@@ -24,10 +35,41 @@ const calendarService = {
    * @returns {Promise} Response data
    */
   getAllEvents: async (params = {}) => {
+    const forceRefresh = Boolean(params._forceRefresh);
+    const requestParams = Object.fromEntries(
+      Object.entries(params).filter(([key]) => key !== "_forceRefresh"),
+    );
     const queryString = new URLSearchParams(
-      Object.entries(params).filter(([_, v]) => v != null),
+      Object.entries(requestParams).filter(([_, v]) => v != null),
     ).toString();
-    return apiService.get(`/calendar/events?${queryString}`);
+    const requestKey = buildEventRequestKey(requestParams);
+    const now = Date.now();
+    const cached = eventRequestCache.get(requestKey);
+
+    if (!forceRefresh && cached && now - cached.createdAt < EVENT_CACHE_TTL_MS) {
+      return cached.response;
+    }
+
+    if (!forceRefresh) {
+      const inFlight = eventRequestInFlight.get(requestKey);
+      if (inFlight) return inFlight;
+    }
+
+    const request = apiService
+      .get(`/calendar/events?${queryString}`)
+      .then((response) => {
+        eventRequestCache.set(requestKey, {
+          createdAt: Date.now(),
+          response,
+        });
+        return response;
+      })
+      .finally(() => {
+        eventRequestInFlight.delete(requestKey);
+      });
+
+    eventRequestInFlight.set(requestKey, request);
+    return request;
   },
 
   /**

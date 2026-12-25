@@ -41,6 +41,7 @@ import {
 import MatterFileUploader from "../../components/MatterFileUploader";
 import DocumentsList from "../../components/DocumentsList";
 import useFirmStorage from "../../hooks/useFirmStorage";
+import { useDataFetch } from "../../hooks/useDataFetch";
 
 const { TextArea } = Input;
 
@@ -70,6 +71,11 @@ const MatterDetails = () => {
   );
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [refreshDocuments, setRefreshDocuments] = useState(false);
+  const {
+    dataFetcher,
+    data: billingResponse,
+    loading: billingLoading,
+  } = useDataFetch();
 
   const {
     storageInfo,
@@ -88,6 +94,12 @@ const MatterDetails = () => {
       dispatch(getMatter(id));
     }
   }, [id, dispatch]);
+
+  useEffect(() => {
+    if (id && activeTab === "billing") {
+      dataFetcher(`matters/${id}/billing/summary`, "GET");
+    }
+  }, [activeTab, id, dataFetcher]);
 
   const handleDelete = () => {
     Modal.confirm({
@@ -951,6 +963,150 @@ const MatterDetails = () => {
 
                 {/* Rest of the parties content with similar responsive adjustments */}
               </Card>
+            </TabPane>
+
+            <TabPane
+              tab={
+                <span className="flex items-center gap-1">
+                  <DollarOutlined className="text-xs sm:text-base" />
+                  {screens.xs ? "Billing" : "Billing & Payments"}
+                </span>
+              }
+              key="billing">
+              {billingLoading ? (
+                <LoadingSpinner fullScreen={false} size="default" />
+              ) : (
+                (() => {
+                  const billing = billingResponse?.data?.billingSummary ||
+                    matter?.billingSummary || {
+                      billedAmount: 0,
+                      amountPaid: 0,
+                      outstandingBalance: 0,
+                      invoiceCount: 0,
+                      paymentCount: 0,
+                      overdueBalance: 0,
+                      status: "no_billing",
+                    };
+                  const invoices = billingResponse?.data?.invoices || [];
+                  const payments = billingResponse?.data?.payments || [];
+                  const currency = matter?.currency || "NGN";
+                  const statusColors = {
+                    no_billing: "default",
+                    unpaid: "orange",
+                    partially_paid: "gold",
+                    paid: "success",
+                    overdue: "error",
+                  };
+
+                  return (
+                    <div className="space-y-4">
+                      <Card title="Matter Financial Summary">
+                        <Row gutter={[12, 12]}>
+                          <Col xs={12} sm={6}>
+                            <Statistic
+                              title="Total Invoiced"
+                              value={billing.billedAmount}
+                              prefix={currency === "NGN" ? "₦" : currency}
+                            />
+                          </Col>
+                          <Col xs={12} sm={6}>
+                            <Statistic
+                              title="Amount Paid"
+                              value={billing.amountPaid}
+                              prefix={currency === "NGN" ? "₦" : currency}
+                            />
+                          </Col>
+                          <Col xs={12} sm={6}>
+                            <Statistic
+                              title="Outstanding"
+                              value={billing.outstandingBalance}
+                              prefix={currency === "NGN" ? "₦" : currency}
+                            />
+                          </Col>
+                          <Col xs={12} sm={6}>
+                            <Statistic
+                              title="Overdue"
+                              value={billing.overdueBalance}
+                              prefix={currency === "NGN" ? "₦" : currency}
+                            />
+                          </Col>
+                        </Row>
+                        <div className="mt-4 flex items-center gap-3">
+                          <Text strong>Billing status:</Text>
+                          <Tag color={statusColors[billing.status] || "default"}>
+                            {String(billing.status).replace("_", " ").toUpperCase()}
+                          </Tag>
+                          <Text type="secondary">
+                            {billing.invoiceCount} invoice(s), {billing.paymentCount} payment(s)
+                          </Text>
+                        </div>
+                      </Card>
+
+                      <Card title="Invoices">
+                        {invoices.length === 0 ? (
+                          <Alert type="info" showIcon message="No invoices linked to this matter" />
+                        ) : (
+                          <div className="space-y-2">
+                            {invoices.map((invoice) => (
+                              <Button
+                                key={invoice._id}
+                                type="default"
+                                block
+                                className="!h-auto !text-left"
+                                onClick={() =>
+                                  navigate(`/dashboard/billings/invoices/${invoice._id}/details`)
+                                }>
+                                <div className="flex flex-wrap justify-between gap-2 py-1">
+                                  <span>
+                                    <Text strong>{invoice.invoiceNumber}</Text>
+                                    <Text type="secondary" className="ml-2">
+                                      {invoice.title}
+                                    </Text>
+                                  </span>
+                                  <span>
+                                    <Tag>{invoice.status}</Tag>
+                                    <Text strong>
+                                      {formatCurrency(invoice.balance, currency)} due
+                                    </Text>
+                                  </span>
+                                </div>
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                      </Card>
+
+                      <Card title="Payments">
+                        {payments.length === 0 ? (
+                          <Alert type="info" showIcon message="No completed payments linked to this matter" />
+                        ) : (
+                          <div className="space-y-2">
+                            {payments.map((payment) => (
+                              <div
+                                key={payment._id}
+                                className="flex flex-wrap justify-between gap-2 rounded border p-3">
+                                <div>
+                                  <Text strong>
+                                    {formatCurrency(payment.amount, currency)}
+                                  </Text>
+                                  <Text type="secondary" className="ml-2">
+                                    {payment.method?.replace("_", " ")}
+                                  </Text>
+                                </div>
+                                <Text type="secondary">
+                                  {payment.paymentDate
+                                    ? format(new Date(payment.paymentDate), "MMMM dd, yyyy")
+                                    : "Date unavailable"}
+                                </Text>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </Card>
+                    </div>
+                  );
+                })()
+              )}
             </TabPane>
 
             <TabPane

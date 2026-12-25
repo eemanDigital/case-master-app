@@ -543,7 +543,7 @@ const HearingTimeline = ({
               deleteHearing({ matterId: stableMatterId, hearingId }),
             ).unwrap();
             message.success("Hearing deleted");
-            dispatch(getAllEvents({}));
+            dispatch(getAllEvents({ _forceRefresh: true }));
           } catch (err) {
             message.error(err?.message ?? "Failed to delete hearing");
           }
@@ -606,7 +606,7 @@ const HearingTimeline = ({
             addHearing({ matterId: stableMatterId, hearingData }),
           ).unwrap();
         }
-        dispatch(getAllEvents({}));
+        dispatch(getAllEvents({ _forceRefresh: true }));
         dispatch(fetchUpcomingHearings({ range: "all", limit: 50 }));
         setIsModalVisible(false);
         setEditingHearing(null);
@@ -730,7 +730,7 @@ const HearingTimeline = ({
           }),
         ).unwrap();
         message.success("Updated successfully");
-        dispatch(getAllEvents({}));
+        dispatch(getAllEvents({ _forceRefresh: true }));
         dispatch(fetchUpcomingHearings({ range: "all", limit: 50 }));
       } catch (err) {
         message.error(err?.message ?? "Failed to update");

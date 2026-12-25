@@ -55,7 +55,7 @@ const DashboardLayout = () => {
 
   const taskState = useSelector((state) => state.task);
   const matterState = useSelector((state) => state.matter);
-  const calendarState = useSelector((state) => state.calender);
+  const calendarState = useSelector((state) => state.calendar);
 
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);

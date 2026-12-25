@@ -6,6 +6,7 @@ const catchAsync = require("../utils/catchAsync");
 const AppError = require("../utils/appError");
 const { generateInvoicePdf, generateReceiptPdf, generateBillOfChargesPdf } = require("../utils/generateInvoicePdf");
 const Payment = require("../models/paymentModel");
+const { syncMatterBilling } = require("../utils/matterBillingSync");
 
 /**
  * Multi-tenant helper: Get firmId from authenticated user
@@ -223,6 +224,10 @@ exports.createInvoice = catchAsync(async (req, res, next) => {
     createdBy: req.user.id,
   });
 
+  if (newInvoice.matter) {
+    await syncMatterBilling(newInvoice.matter, firmId);
+  }
+
   res.status(201).json({
     message: "success",
     data: newInvoice,
@@ -252,6 +257,7 @@ exports.updateInvoice = catchAsync(async (req, res, next) => {
       new AppError("No invoice found with that ID in your firm", 404),
     );
   }
+  const previousMatterId = invoice.matter ? invoice.matter.toString() : null;
 
   const nonEditableStatuses = ["paid", "cancelled", "void"];
   if (nonEditableStatuses.includes(invoice.status)) {
@@ -412,6 +418,15 @@ exports.updateInvoice = catchAsync(async (req, res, next) => {
   // Save invoice
   await invoice.save();
 
+  await Promise.all([
+    previousMatterId
+      ? syncMatterBilling(previousMatterId, firmId)
+      : Promise.resolve(),
+    invoice.matter
+      ? syncMatterBilling(invoice.matter, firmId)
+      : Promise.resolve(),
+  ]);
+
   // Populate the saved invoice
   const updatedInvoice = await Invoice.findById(invoice._id)
     .populate("client", "firstName lastName email phone address company")
@@ -459,7 +474,11 @@ exports.deleteInvoice = catchAsync(async (req, res, next) => {
   }
 
   // ✅ Use soft delete instead of hard delete
+  const deletedMatterId = invoice.matter ? invoice.matter.toString() : null;
   await invoice.softDelete(req.user.id);
+  if (deletedMatterId) {
+    await syncMatterBilling(deletedMatterId, firmId);
+  }
 
   res.status(204).json({
     message: "success",
@@ -699,6 +718,19 @@ exports.checkOverdueInvoices = catchAsync(async (req, res, next) => {
     { status: "overdue" },
   );
 
+  const affectedInvoices = await Invoice.find({
+    firmId,
+    status: "overdue",
+    isDeleted: { $ne: true },
+    matter: { $ne: null },
+  }).select("matter").lean();
+  const affectedMatterIds = [
+    ...new Set(affectedInvoices.map((item) => item.matter?.toString()).filter(Boolean)),
+  ];
+  await Promise.all(
+    affectedMatterIds.map((matterId) => syncMatterBilling(matterId, firmId)),
+  );
+
   // Optional: Return info about what was updated
   if (res) {
     res.status(200).json({
@@ -741,6 +773,9 @@ exports.sendInvoice = catchAsync(async (req, res, next) => {
   invoice.status = "sent";
   invoice.issueDate = new Date();
   await invoice.save();
+  if (invoice.matter) {
+    await syncMatterBilling(invoice.matter, firmId);
+  }
 
   res.status(200).json({
     message: "Invoice sent successfully",
@@ -773,6 +808,9 @@ exports.voidInvoice = catchAsync(async (req, res, next) => {
 
   invoice.status = "cancelled";
   await invoice.save();
+  if (invoice.matter) {
+    await syncMatterBilling(invoice.matter, firmId);
+  }
 
   res.status(200).json({
     message: "Invoice voided successfully",

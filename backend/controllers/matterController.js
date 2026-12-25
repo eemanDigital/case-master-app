@@ -12,6 +12,9 @@ const {
   GeneralDetail,
 } = require("../models/retainerAndGeneralDetailModel");
 const LowerCourtCase = require("../models/lowerCourtCaseModel");
+const Invoice = require("../models/invoiceModel");
+const Payment = require("../models/paymentModel");
+const { syncMatterBilling } = require("../utils/matterBillingSync");
 const catchAsync = require("../utils/catchAsync");
 const AppError = require("../utils/appError");
 const { dispatch } = require("../utils/automationEngine");
@@ -72,8 +75,22 @@ const populateDetailByType = async (matter) => {
   };
 
   const detailField = detailFieldMap[matter.matterType];
-  if (detailField) {
+  if (!detailField) return matter;
+
+  // Pagination queries use `.lean()`, so they return plain objects with no
+  // Mongoose `populate()` method. Load the detail document directly in that
+  // case, while keeping normal document population for single-matter queries.
+  if (typeof matter.populate === "function") {
     await matter.populate(detailField);
+  } else {
+    const DetailModel = getDetailModel(matter.matterType);
+    if (DetailModel) {
+      const detail = await DetailModel.findOne({
+        matterId: matter._id,
+        firmId: matter.firmId,
+      }).lean();
+      matter[detailField] = detail || null;
+    }
   }
   return matter;
 };
@@ -290,6 +307,9 @@ exports.getMatter = catchAsync(async (req, res, next) => {
   // Populate type-specific details
   await populateDetailByType(matter);
 
+  const billingSummary = await syncMatterBilling(matter._id, req.firmId);
+  matter.billingSummary = billingSummary;
+
   // Optionally populate related entities
   if (include) {
     const includes = include.split(",");
@@ -312,6 +332,55 @@ exports.getMatter = catchAsync(async (req, res, next) => {
     status: "success",
     data: {
       matter,
+    },
+  });
+});
+
+exports.getMatterBillingSummary = catchAsync(async (req, res, next) => {
+  const matter = await Matter.findOne(
+    buildFirmQuery(req, { _id: req.params.id }),
+  );
+  if (!matter) return next(new AppError("Matter not found", 404));
+
+  const billingSummary = await syncMatterBilling(matter._id, req.firmId);
+  const [invoices, payments] = await Promise.all([
+    Invoice.find({
+      firmId: req.firmId,
+      matter: matter._id,
+      isDeleted: { $ne: true },
+    })
+      .select(
+        "invoiceNumber title status issueDate dueDate total amountPaid balance",
+      )
+      .sort("-createdAt")
+      .lean(),
+    Payment.find({
+      firmId: req.firmId,
+      matter: matter._id,
+      status: "completed",
+    })
+      .populate("invoice", "invoiceNumber")
+      .populate("processedBy", "firstName lastName")
+      .select(
+        "invoice amount paymentDate method reference notes status transactionId processedBy",
+      )
+      .sort("-paymentDate")
+      .lean(),
+  ]);
+
+  res.status(200).json({
+    status: "success",
+    data: {
+      matter: {
+        _id: matter._id,
+        matterNumber: matter.matterNumber,
+        title: matter.title,
+        billingType: matter.billingType,
+        currency: matter.currency,
+      },
+      billingSummary,
+      invoices,
+      payments,
     },
   });
 });

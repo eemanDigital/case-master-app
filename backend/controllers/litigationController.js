@@ -1,5 +1,6 @@
 const Matter = require("../models/matterModel");
 const LitigationDetail = require("../models/litigationDetailModel");
+const LowerCourtCase = require("../models/lowerCourtCaseModel");
 const User = require("../models/userModel");
 const BlockedDate = require("../models/blockedDateModel");
 const mongoose = require("mongoose");
@@ -30,6 +31,9 @@ dayjs.extend(isSameOrBefore);
 const matterService = PaginationServiceFactory.createService(Matter);
 const litigationService =
   PaginationServiceFactory.createService(LitigationDetail);
+
+const getHearingDetailModel = (matterType) =>
+  matterType === "lower_court" ? LowerCourtCase : LitigationDetail;
 
 const hasOwn = (value, key) =>
   Object.prototype.hasOwnProperty.call(value, key);
@@ -493,7 +497,7 @@ exports.getUpcomingHearings = catchAsync(async (req, res, next) => {
   // Fetch all active litigation matters
   const matters = await Matter.find({
     firmId,
-    matterType: "litigation",
+    matterType: { $in: ["litigation", "lower_court"] },
     isDeleted: { $ne: true },
     status: { $in: ["active", "pending", "open"] },
   })
@@ -503,17 +507,35 @@ exports.getUpcomingHearings = catchAsync(async (req, res, next) => {
 
   const matterIds = matters.map((m) => m._id);
 
-  const litigationDetails = await LitigationDetail.find({
-    firmId,
-    matterId: { $in: matterIds },
-  })
-    .populate("hearings.lawyerPresent", "firstName lastName email photo")
-    .populate("hearings.preparedBy", "firstName lastName email photo")
-    .lean();
+  const [litigationDetails, lowerCourtDetails] = await Promise.all([
+    LitigationDetail.find({
+      firmId,
+      matterId: { $in: matterIds },
+    })
+      .populate("hearings.lawyerPresent", "firstName lastName email photo")
+      .populate("hearings.preparedBy", "firstName lastName email photo")
+      .lean(),
+    LowerCourtCase.find({
+      firmId,
+      matterId: { $in: matterIds },
+      isDeleted: false,
+    })
+      .populate("hearings.lawyerPresent", "firstName lastName email photo")
+      .populate("hearings.preparedBy", "firstName lastName email photo")
+      .lean(),
+  ]);
 
   const litigationMap = {};
   litigationDetails.forEach((d) => {
     litigationMap[d.matterId] = d;
+  });
+  lowerCourtDetails.forEach((d) => {
+    litigationMap[d.matterId] = {
+      ...d,
+      suitNo: d.suitNumber,
+      courtNo: d.courtRoom,
+      courtLocation: [d.division, d.lga].filter(Boolean).join(", "),
+    };
   });
 
   // Extract upcoming hearings from nextHearingDate or future hearing.date
@@ -727,12 +749,12 @@ exports.addHearing = catchAsync(async (req, res, next) => {
   const matter = await Matter.findOne({
     _id: matterId,
     firmId: req.firmId,
-    matterType: "litigation",
+    matterType: { $in: ["litigation", "lower_court"] },
     isDeleted: false,
   }).populate("accountOfficer assignedLawyers");
 
   if (!matter) {
-    return next(new AppError("Litigation matter not found", 404));
+    return next(new AppError("Litigation or small matter not found", 404));
   }
 
   if (
@@ -890,12 +912,16 @@ exports.addHearing = catchAsync(async (req, res, next) => {
   }
   // ─────────────────────────────────────────────────────────────────────────
 
-  let litigationDetail = await LitigationDetail.findOne({
+  const HearingDetailModel = getHearingDetailModel(matter.matterType);
+  let litigationDetail = await HearingDetailModel.findOne({
     matterId,
     firmId: req.firmId,
   });
 
   if (!litigationDetail) {
+    if (matter.matterType === "lower_court") {
+      return next(new AppError("Small-matter details not found", 404));
+    }
     litigationDetail = new LitigationDetail({
       matterId,
       firmId: req.firmId,
@@ -1014,16 +1040,17 @@ exports.getMatterHearings = catchAsync(async (req, res, next) => {
   const matter = await Matter.findOne({
     _id: matterId,
     firmId: req.firmId,
-    matterType: "litigation",
+    matterType: { $in: ["litigation", "lower_court"] },
     isDeleted: false,
   });
 
   if (!matter) {
-    return next(new AppError("Litigation matter not found", 404));
+    return next(new AppError("Litigation or small matter not found", 404));
   }
 
   // Find litigation details with all hearings
-  const litigationDetail = await LitigationDetail.findOne({
+  const HearingDetailModel = getHearingDetailModel(matter.matterType);
+  const litigationDetail = await HearingDetailModel.findOne({
     matterId,
     firmId: req.firmId,
   })
@@ -1141,15 +1168,16 @@ exports.updateHearing = catchAsync(async (req, res, next) => {
   const matter = await Matter.findOne({
     _id: matterId,
     firmId: req.firmId,
-    matterType: "litigation",
+    matterType: { $in: ["litigation", "lower_court"] },
     isDeleted: false,
   }).populate("accountOfficer assignedLawyers");
 
   if (!matter) {
-    return next(new AppError("Litigation matter not found", 404));
+    return next(new AppError("Litigation or small matter not found", 404));
   }
 
-  const litigationDetail = await LitigationDetail.findOne({
+  const HearingDetailModel = getHearingDetailModel(matter.matterType);
+  const litigationDetail = await HearingDetailModel.findOne({
     matterId,
     firmId: req.firmId,
   });
@@ -1585,8 +1613,18 @@ exports.updateHearing = catchAsync(async (req, res, next) => {
 
 exports.deleteHearing = catchAsync(async (req, res, next) => {
   const { matterId, hearingId } = req.params;
+  const matter = await Matter.findOne({
+    _id: matterId,
+    firmId: req.firmId,
+    matterType: { $in: ["litigation", "lower_court"] },
+    isDeleted: false,
+  });
+  if (!matter) {
+    return next(new AppError("Litigation or small matter not found", 404));
+  }
 
-  const litigationDetail = await LitigationDetail.findOne({
+  const HearingDetailModel = getHearingDetailModel(matter.matterType);
+  const litigationDetail = await HearingDetailModel.findOne({
     matterId,
     firmId: req.firmId,
   });

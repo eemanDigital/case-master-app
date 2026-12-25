@@ -3,6 +3,7 @@ const Invoice = require("../models/invoiceModel");
 const AppError = require("../utils/appError");
 const catchAsync = require("../utils/catchAsync");
 const mongoose = require("mongoose");
+const { syncMatterBilling } = require("../utils/matterBillingSync");
 
 // ✅ Multi-tenant helper
 const getFirmId = (req) => {
@@ -178,6 +179,10 @@ exports.createPayment = catchAsync(async (req, res, next) => {
       { new: true },
     );
 
+    if (invoice.matter) {
+      await syncMatterBilling(invoice.matter._id, firmId);
+    }
+
     await payment.populate(
       "invoice",
       "invoiceNumber title total balance status amountPaid",
@@ -218,6 +223,7 @@ exports.getAllPayments = catchAsync(async (req, res, next) => {
     limit = 10,
     clientId,
     caseId,
+    matterId,
     invoiceId,
     startDate,
     endDate,
@@ -235,6 +241,7 @@ exports.getAllPayments = catchAsync(async (req, res, next) => {
   }
 
   if (caseId) filter.case = caseId;
+  if (matterId) filter.matter = matterId;
   if (invoiceId) filter.invoice = invoiceId;
   if (method) filter.method = method;
 
@@ -250,6 +257,7 @@ exports.getAllPayments = catchAsync(async (req, res, next) => {
     .populate("invoice", "invoiceNumber title total status")
     .populate("client", "firstName lastName email")
     .populate("case", "firstParty secondParty suitNo")
+    .populate("matter", "matterNumber title matterType")
     .sort(sort)
     .skip(skip)
     .limit(parseInt(limit));
@@ -279,6 +287,9 @@ exports.getPayment = catchAsync(async (req, res, next) => {
     .populate("invoice", "invoiceNumber title total status dueDate")
     .populate("client", "firstName lastName email phone")
     .populate("case", "firstParty secondParty suitNo caseStatus");
+  if (payment) {
+    await payment.populate("matter", "matterNumber title matterType");
+  }
 
   if (!payment) {
     return next(new AppError("Payment not found in your firm", 404));
@@ -312,37 +323,15 @@ exports.updatePayment = catchAsync(async (req, res, next) => {
     return next(new AppError("Payment not found in your firm", 404));
   }
 
-  if (req.body.amount && req.body.amount !== payment.amount) {
-    const invoice = await Invoice.findOne({
-      _id: payment.invoice,
-      firmId, // ✅ Filter by firmId
-    });
-
-    if (!invoice) {
-      return next(
-        new AppError("Associated invoice not found in your firm", 404),
-      );
-    }
-
-    const amountDifference = req.body.amount - payment.amount;
-
-    if (invoice.amountPaid + amountDifference > invoice.total) {
-      return next(
-        new AppError("Payment amount would exceed invoice total", 400),
-      );
-    }
-
-    invoice.amountPaid += amountDifference;
-    await invoice.save();
-  }
-
   // Never spread req.body into the update. Ownership columns (firmId, invoice,
 // client, case) must not be rewritable: passing the whole body let a caller
 // move a payment to a different firm or re-point it at another client's
 // invoice, which then flowed into the invoice.amountPaid arithmetic above.
 const allowedFields = [
   "amount",
+  "method",
   "paymentMethod",
+  "reference",
   "paymentReference",
   "transactionId",
   "status",
@@ -371,6 +360,36 @@ const updatedPayment = await Payment.findByIdAndUpdate(
     .populate("invoice", "invoiceNumber title total")
     .populate("client", "firstName lastName")
     .populate("case", "firstParty secondParty suitNo");
+await updatedPayment.populate("matter", "matterNumber title matterType");
+
+const invoiceAfterUpdate = await Invoice.findOne({
+  _id: payment.invoice,
+  firmId,
+});
+if (invoiceAfterUpdate) {
+  const completedPayments = await Payment.aggregate([
+    {
+      $match: {
+        firmId: new mongoose.Types.ObjectId(firmId),
+        invoice: new mongoose.Types.ObjectId(payment.invoice),
+        status: "completed",
+      },
+    },
+    { $group: { _id: null, amountPaid: { $sum: "$amount" } } },
+  ]);
+  const recalculatedPaid = completedPayments[0]?.amountPaid || 0;
+  if (recalculatedPaid > invoiceAfterUpdate.total) {
+    return next(
+      new AppError("Completed payments would exceed invoice total", 400),
+    );
+  }
+  invoiceAfterUpdate.amountPaid = recalculatedPaid;
+  await invoiceAfterUpdate.save();
+}
+
+if (payment.matter) {
+  await syncMatterBilling(payment.matter, firmId);
+}
 
   res.status(200).json({
     message: "success",
@@ -396,11 +415,27 @@ exports.deletePayment = catchAsync(async (req, res, next) => {
   });
 
   if (invoice) {
-    invoice.amountPaid -= payment.amount;
+    await Payment.findByIdAndDelete(req.params.paymentId);
+    const remainingPayments = await Payment.aggregate([
+      {
+        $match: {
+          firmId: new mongoose.Types.ObjectId(firmId),
+          invoice: new mongoose.Types.ObjectId(payment.invoice),
+          status: "completed",
+        },
+      },
+      { $group: { _id: null, amountPaid: { $sum: "$amount" } } },
+    ]);
+    invoice.amountPaid = remainingPayments[0]?.amountPaid || 0;
     await invoice.save();
+  } else {
+    await Payment.findByIdAndDelete(req.params.paymentId);
   }
 
-  await Payment.findByIdAndDelete(req.params.paymentId);
+  const deletedMatterId = payment.matter ? payment.matter.toString() : null;
+  if (deletedMatterId) {
+    await syncMatterBilling(deletedMatterId, firmId);
+  }
 
   res.status(200).json({
     message: "Payment deleted successfully",
