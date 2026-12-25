@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -75,6 +75,7 @@ const CASE_CATEGORIES = [
 const CASE_STAGES = [
   { value: "filed", label: "Filed" },
   { value: "service", label: "Service" },
+  { value: "pleadings", label: "Pleadings" },
   { value: "mention", label: "Mention" },
   { value: "pre-trial", label: "Pre-trial" },
   { value: "hearing", label: "Hearing" },
@@ -91,8 +92,11 @@ const MATTER_STATUSES = [
   { value: "on-hold", label: "On hold" },
   { value: "completed", label: "Completed" },
   { value: "closed", label: "Closed" },
+  { value: "archived", label: "Archived" },
   { value: "settled", label: "Settled" },
   { value: "withdrawn", label: "Withdrawn" },
+  { value: "won", label: "Won" },
+  { value: "lost", label: "Lost" },
 ];
 
 const titleCase = (value) =>
@@ -221,8 +225,8 @@ const LowerCourtCaseForm = ({
         className="mb-4"
         type="info"
         showIcon
-        message="For Magistrate, Area, Upper Area, Customary, Small Claims and similar lower-court matters."
-        description="A registered client is optional. You can record a contact manually, or leave client details blank."
+        message="For Magistrate, Area, Upper Area, Customary, Small Claims and similar small matters."
+        description="A registered client or party is optional. If none is registered, provide an alternative contact instead."
       />
 
       <Row gutter={16}>
@@ -328,34 +332,34 @@ const LowerCourtCaseForm = ({
         </Col>
       </Row>
 
-      <Title level={5}>Client and contact (optional)</Title>
+      <Title level={5}>Client or party contact (optional)</Title>
       <Row gutter={16}>
         <Col span={24}>
-          <Form.Item name="client" label="Registered client">
+          <Form.Item name="client" label="Registered client or party">
             <Select
               allowClear
               showSearch
               loading={clientsLoading}
               options={clients}
               optionFilterProp="label"
-              placeholder="Select a client, or leave blank"
+              placeholder="Select a registered client or party"
             />
           </Form.Item>
         </Col>
         <Col xs={24} md={8}>
-          <Form.Item name="clientContactName" label="Manual contact name">
+          <Form.Item name="clientContactName" label="Additional contact name">
             <Input />
           </Form.Item>
         </Col>
         <Col xs={24} md={8}>
-          <Form.Item name="clientContactPhone" label="Manual contact phone">
+          <Form.Item name="clientContactPhone" label="Additional contact phone">
             <Input />
           </Form.Item>
         </Col>
         <Col xs={24} md={8}>
           <Form.Item
             name="clientContactEmail"
-            label="Manual contact email"
+            label="Additional contact email"
             rules={[{ type: "email", message: "Enter a valid email address" }]}>
             <Input />
           </Form.Item>
@@ -384,7 +388,7 @@ const LowerCourtCaseForm = ({
       <div className="flex justify-end gap-2">
         <Button onClick={onCancel}>Cancel</Button>
         <Button type="primary" htmlType="submit" loading={loading}>
-          {editing ? "Save changes" : "Create case"}
+          {editing ? "Save changes" : "Create matter"}
         </Button>
       </div>
     </Form>
@@ -441,6 +445,7 @@ const LowerCourtCases = () => {
   const { user } = useSelector((state) => state.auth);
   const { matters, currentMatter, isLoading } = useSelector((state) => state.matter);
   const [saving, setSaving] = useState(false);
+  const requestedCaseRef = useRef(null);
 
   const isCreate = location.pathname.endsWith("/create");
   const isEdit = location.pathname.endsWith("/edit");
@@ -454,6 +459,8 @@ const LowerCourtCases = () => {
     [caseId, currentMatter, matters],
   );
   const isModalOpen = isCreate || Boolean(caseId);
+  const showCaseForm =
+    isCreate || (isEdit && Boolean(activeMatter?.lowerCourtCase));
 
   useEffect(() => {
     dispatch(
@@ -466,10 +473,16 @@ const LowerCourtCases = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    if (caseId && !isCreate) {
-      dispatch(getMatter(caseId));
+    if (!caseId || isCreate) {
+      requestedCaseRef.current = null;
+      return;
     }
-  }, [caseId, dispatch, isCreate]);
+    if (activeMatter?.lowerCourtCase || requestedCaseRef.current === caseId) {
+      return;
+    }
+    requestedCaseRef.current = caseId;
+    dispatch(getMatter(caseId));
+  }, [activeMatter?.lowerCourtCase, caseId, dispatch, isCreate]);
 
   const closeModal = () => navigate(BASE_PATH);
 
@@ -480,7 +493,7 @@ const LowerCourtCases = () => {
         await dispatch(
           updateMatter({ matterId: activeMatter._id, matterData: values }),
         ).unwrap();
-        message.success("Lower-court case updated");
+        message.success("Small matter updated");
         await dispatch(
           getMatters({ matterType: "lower_court", populate: "details", limit: 100 }),
         );
@@ -497,7 +510,7 @@ const LowerCourtCases = () => {
           }),
         ).unwrap();
         const createdMatter = getMatterFromResponse(response);
-        message.success("Lower-court case created");
+        message.success("Small matter created");
         await dispatch(
           getMatters({ matterType: "lower_court", populate: "details", limit: 100 }),
         );
@@ -582,18 +595,18 @@ const LowerCourtCases = () => {
           <Space align="center">
             <BankOutlined className="text-xl text-blue-700" />
             <Title level={2} className="!mb-0">
-              Lower Courts & Tribunals
+              Small Matters
             </Title>
           </Space>
           <Text type="secondary">
-            Track Magistrate, Area, Upper Area, Customary, Small Claims and similar matters separately from major litigation.
+            Track Magistrate, Area, Upper Area, Customary, Small Claims and other lower-court matters separately from major litigation.
           </Text>
         </div>
         <Button
           type="primary"
           icon={<PlusOutlined />}
           onClick={() => navigate(`${BASE_PATH}/create`)}>
-          Add lower-court case
+          Add small matter
         </Button>
       </div>
 
@@ -602,10 +615,10 @@ const LowerCourtCases = () => {
           {cases.length === 0 && !isLoading ? (
             <Empty
               image={<ReconciliationOutlined className="text-4xl text-slate-300" />}
-              description="No lower-court cases have been added"
+              description="No small matters have been added"
             >
               <Button type="primary" onClick={() => navigate(`${BASE_PATH}/create`)}>
-                Add first case
+                Add first matter
               </Button>
             </Empty>
           ) : (
@@ -627,19 +640,19 @@ const LowerCourtCases = () => {
       <Modal
         title={
           isCreate
-            ? "Add lower-court case"
+            ? "Add small matter"
             : isEdit
-              ? "Edit lower-court case"
-              : activeMatter?.title || "Lower-court case"
+              ? "Edit small matter"
+              : activeMatter?.title || "Small matter"
         }
         open={isModalOpen}
         onCancel={closeModal}
         footer={null}
         width={900}
         destroyOnClose>
-        {isCreate ? (
+        {showCaseForm ? (
           <LowerCourtCaseForm
-            key={`${isCreate ? "create" : activeMatter?._id}-${isEdit}`}
+            key={isCreate ? "create" : activeMatter?._id}
             matter={activeMatter}
             editing={isEdit}
             loading={saving}
@@ -647,16 +660,6 @@ const LowerCourtCases = () => {
             onSubmit={handleSubmit}
           />
         ) : activeMatter?.lowerCourtCase ? (
-          isEdit ? (
-            <LowerCourtCaseForm
-              key={`${activeMatter._id}-${isEdit}`}
-              matter={activeMatter}
-              editing={isEdit}
-              loading={saving}
-              onCancel={closeModal}
-              onSubmit={handleSubmit}
-            />
-          ) : (
           <div>
             <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
               <Descriptions.Item label="Matter number">
@@ -733,7 +736,6 @@ const LowerCourtCases = () => {
               </Button>
             </div>
           </div>
-          )
         ) : (
           <div className="py-8 text-center">
             {isLoading ? (

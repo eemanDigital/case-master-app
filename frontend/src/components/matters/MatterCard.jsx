@@ -30,7 +30,7 @@ import { useNavigate } from "react-router-dom";
 //             | settled | withdrawn | won | lost
 const MATTER_TYPES = {
   litigation: { label: "Litigation", Icon: FileTextOutlined },
-  lower_court: { label: "Lower Court Case", Icon: BankOutlined },
+  lower_court: { label: "Small Matter", Icon: BankOutlined },
   corporate: { label: "Corporate", Icon: BankOutlined },
   advisory: { label: "Advisory", Icon: BulbOutlined },
   retainer: { label: "Retainer", Icon: SafetyCertificateOutlined },

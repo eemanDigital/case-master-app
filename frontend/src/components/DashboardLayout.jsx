@@ -196,7 +196,7 @@ const DashboardLayout = () => {
     },
     {
       key: "litigation",
-      label: "Litigation",
+      label: "Major Litigation",
       path: "/dashboard/matters/litigation",
       icon: "Audit",
     },

@@ -23,6 +23,11 @@ const MatterTypeBadge = ({
         label: "Litigation",
         icon: <FileTextOutlined />,
       },
+      lower_court: {
+        color: "cyan",
+        label: "Small Matter",
+        icon: <BankOutlined />,
+      },
       corporate: {
         color: "blue",
         label: "Corporate",

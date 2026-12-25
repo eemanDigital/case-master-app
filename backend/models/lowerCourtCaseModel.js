@@ -68,6 +68,7 @@ const lowerCourtCaseSchema = new mongoose.Schema(
       enum: [
         "filed",
         "service",
+        "pleadings",
         "mention",
         "pre-trial",
         "hearing",

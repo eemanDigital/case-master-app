@@ -72,11 +72,11 @@ const SideBar = ({ isMobile, closeDrawer, collapsed }) => {
     }
     // Matter-related paths
     else if (path.includes("/dashboard/matters/litigation")) {
-      setSelectedKeys(["litigation"]);
-      setOpenKeys(["matters"]);
+      setSelectedKeys(["major-litigation"]);
+      setOpenKeys(["matters", "litigation"]);
     } else if (path.includes("/dashboard/matters/lower-court")) {
-      setSelectedKeys(["lower-court"]);
-      setOpenKeys(["matters"]);
+      setSelectedKeys(["small-matters"]);
+      setOpenKeys(["matters", "litigation"]);
     } else if (path.includes("/dashboard/matters/corporate")) {
       setSelectedKeys(["corporate"]);
       setOpenKeys(["matters"]);
@@ -207,13 +207,20 @@ const SideBar = ({ isMobile, closeDrawer, collapsed }) => {
                 key: "litigation",
                 icon: <AuditOutlined />,
                 label: "Litigation",
-                path: "/dashboard/matters/litigation",
-              },
-              {
-                key: "lower-court",
-                icon: <BankOutlined />,
-                label: "Lower Courts & Tribunals",
-                path: "/dashboard/matters/lower-court",
+                children: [
+                  {
+                    key: "major-litigation",
+                    icon: <AuditOutlined />,
+                    label: "Major Litigation",
+                    path: "/dashboard/matters/litigation",
+                  },
+                  {
+                    key: "small-matters",
+                    icon: <BankOutlined />,
+                    label: "Small Matters",
+                    path: "/dashboard/matters/lower-court",
+                  },
+                ],
               },
               {
                 key: "corporate",
