@@ -144,6 +144,10 @@ const taskSchema = new mongoose.Schema(
       ref: "User",
       required: [true, "Task creator is required"],
     },
+    isPrivate: {
+      type: Boolean,
+      default: false,
+    },
 
     // Consolidated assignment field - ONLY THIS ONE
     assignees: [

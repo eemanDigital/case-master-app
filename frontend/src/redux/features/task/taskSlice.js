@@ -33,6 +33,10 @@ const initialState = taskAdapter.getInitialState({
     endDate: "",
   },
   myTasks: [],
+  dashboardTasks: [],
+  dashboardTasksTotal: 0,
+  dashboardTasksLoading: false,
+  dashboardTasksError: null,
   overdueTasks: [],
   pendingReviewTasks: [],
   taskHistory: [],
@@ -66,6 +70,37 @@ export const fetchTasks = createAsyncThunk(
         error?.response?.data?.message ||
           error.message ||
           "Failed to fetch tasks",
+      );
+    }
+  },
+);
+
+export const fetchDashboardTasks = createAsyncThunk(
+  "task/fetchDashboardTasks",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await taskApi.getAllTasks({
+        limit: 50,
+        sort: "dueDate",
+        matterOnly: "true",
+        openOnly: "true",
+      });
+      const tasks = Array.isArray(response?.data)
+        ? response.data
+        : response?.data?.data;
+      if (!Array.isArray(tasks)) {
+        throw new Error("The dashboard task response was invalid");
+      }
+      const total = response?.pagination?.total;
+      if (!Number.isFinite(total)) {
+        throw new Error("The dashboard task count was invalid");
+      }
+      return { tasks, total };
+    } catch (error) {
+      return rejectWithValue(
+        error?.response?.data?.message ||
+          error.message ||
+          "Failed to fetch matter tasks",
       );
     }
   },
@@ -574,6 +609,19 @@ const taskSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(fetchDashboardTasks.pending, (state) => {
+        state.dashboardTasksLoading = true;
+        state.dashboardTasksError = null;
+      })
+      .addCase(fetchDashboardTasks.fulfilled, (state, action) => {
+        state.dashboardTasksLoading = false;
+        state.dashboardTasks = action.payload.tasks;
+        state.dashboardTasksTotal = action.payload.total;
+      })
+      .addCase(fetchDashboardTasks.rejected, (state, action) => {
+        state.dashboardTasksLoading = false;
+        state.dashboardTasksError = action.payload;
+      })
       // ── fetchTasks ──────────────────────────────────────────
       .addCase(fetchTasks.pending, (state) => {
         state.loading = true;
@@ -867,6 +915,13 @@ export const selectSelectedTask = (state) => {
 export const selectTaskPagination = (state) => state.task.pagination;
 export const selectTaskFilters = (state) => state.task.filters;
 export const selectMyTasks = (state) => state.task.myTasks;
+export const selectDashboardTasks = (state) => state.task.dashboardTasks;
+export const selectDashboardTasksTotal = (state) =>
+  state.task.dashboardTasksTotal;
+export const selectDashboardTasksLoading = (state) =>
+  state.task.dashboardTasksLoading;
+export const selectDashboardTasksError = (state) =>
+  state.task.dashboardTasksError;
 export const selectOverdueTasks = (state) => state.task.overdueTasks;
 export const selectPendingReviewTasks = (state) =>
   state.task.pendingReviewTasks;

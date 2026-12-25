@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   Col,
+  Checkbox,
   Collapse,
   DatePicker,
   Divider,
@@ -269,6 +270,10 @@ const TaskFormBase = ({
           maxLength={2000}
           showCount
         />
+      </Form.Item>
+
+      <Form.Item name="isPrivate" valuePropName="checked">
+        <Checkbox>Private task (visible only to creator and assignees)</Checkbox>
       </Form.Item>
 
       <Divider className="my-3" />

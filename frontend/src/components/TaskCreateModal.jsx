@@ -44,6 +44,7 @@ const TaskCreateModal = ({ open, onClose, onSuccess }) => {
         tags: values.tags || [],
         estimatedEffort: values.estimatedEffort,
         status: values.status || "pending",
+        isPrivate: values.isPrivate || false,
       };
 
       await dispatch(createTask(taskData)).unwrap();

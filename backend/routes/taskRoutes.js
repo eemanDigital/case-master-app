@@ -20,6 +20,7 @@ router.use(async (req, res, next) => {
 });
 
 router.use(auditMiddleware);
+router.param("taskId", taskController.checkTaskVisibility);
 
 // Task CRUD
 router.route("/").get(taskController.getTasks).post(taskController.createTask);

@@ -93,6 +93,7 @@ const EditTaskForm = () => {
         category: formData.category || "other",
         taskPriority: formData.taskPriority || "medium",
         status: formData.status || "pending",
+        isPrivate: formData.isPrivate || false,
         // Handle case reference
         ...(formData.caseToWorkOn?.[0]?._id && {
           caseToWorkOn: formData.caseToWorkOn[0]._id,
@@ -142,6 +143,7 @@ const EditTaskForm = () => {
           dueDate: values.dueDate ? values.dueDate.toDate() : new Date(),
           taskPriority: values.taskPriority || "medium",
           status: values.status || "pending",
+          isPrivate: values.isPrivate || false,
           category: values.category || "other",
           estimatedEffort: values.estimatedEffort || 0,
           tags:
@@ -568,6 +570,12 @@ const EditTaskForm = () => {
                     ]}
                     className="w-full"
                   />
+                </Form.Item>
+
+                <Form.Item name="isPrivate" valuePropName="checked">
+                  <Checkbox>
+                    Private task (visible only to creator and assignees)
+                  </Checkbox>
                 </Form.Item>
 
                 <Form.Item

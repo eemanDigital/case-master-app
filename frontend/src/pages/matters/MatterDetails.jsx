@@ -40,6 +40,7 @@ import {
 } from "../../config/matterConfig";
 import MatterFileUploader from "../../components/MatterFileUploader";
 import DocumentsList from "../../components/DocumentsList";
+import TaskList from "../../components/TaskList";
 import useFirmStorage from "../../hooks/useFirmStorage";
 import { useDataFetch } from "../../hooks/useDataFetch";
 
@@ -806,6 +807,24 @@ const MatterDetails = () => {
                   </Row>
                 </Card>
               )}
+            </TabPane>
+
+            <TabPane
+              tab={
+                <span className="flex items-center gap-1">
+                  <CheckCircleOutlined className="text-xs sm:text-base" />
+                  Matter Tasks
+                </span>
+              }
+              key="tasks">
+              <Card
+                title="Tasks / Steps to Be Taken"
+                className={`${
+                  isDarkMode ? "dark:bg-gray-800 dark:border-gray-700" : ""
+                }`}
+                bodyStyle={{ padding: screens.xs ? "12px" : "24px" }}>
+                <TaskList matterId={id} matterType={matter.matterType} />
+              </Card>
             </TabPane>
 
             {/* Other tabs remain mostly the same but with responsive improvements */}

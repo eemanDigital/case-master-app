@@ -5,7 +5,6 @@ import {
   RightOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
-  FileTextOutlined,
 } from "@ant-design/icons";
 import {
   FaBriefcase,
@@ -25,13 +24,14 @@ import {
   getMatterStats,
   getMyMattersSummary,
 } from "../redux/features/matter/matterSlice";
+import { fetchUpcomingHearings } from "../redux/features/litigation/litigationSlice";
 import {
-  fetchMyLitigationSteps,
-  fetchUpcomingHearings,
-  selectMyLitigationSteps,
-  selectMyLitigationStepsError,
-  selectMyLitigationStepsLoading,
-} from "../redux/features/litigation/litigationSlice";
+  fetchDashboardTasks,
+  selectDashboardTasks,
+  selectDashboardTasksTotal,
+  selectDashboardTasksError,
+  selectDashboardTasksLoading,
+} from "../redux/features/task/taskSlice";
 import dayjs from "dayjs";
 import { Link } from "react-router-dom";
 
@@ -142,6 +142,14 @@ const CompactHearingRow = React.memo(({ hearing }) => {
 
 const CompactTaskRow = React.memo(({ task }) => {
   const overdue = task.dueDate && dayjs(task.dueDate).isBefore(now, "day");
+  const assignedStaff = (task.assignees || [])
+    .filter((assignee) => !assignee.isClient)
+    .map((assignee) => assignee.user)
+    .filter((assignee) => assignee && typeof assignee === "object")
+    .map((assignee) =>
+      `${assignee.firstName || ""} ${assignee.lastName || ""}`.trim(),
+    )
+    .filter(Boolean);
   return (
     <Link
       to={`/dashboard/tasks/${task._id}/details`}
@@ -156,12 +164,21 @@ const CompactTaskRow = React.memo(({ task }) => {
           <p className="text-sm font-medium text-gray-900 truncate">
             {task.title}
           </p>
+          {task.matter && typeof task.matter === "object" && (
+            <p className="text-xs text-gray-500 truncate">
+              {task.matter.matterNumber || "Matter"}
+              {task.matter.title ? ` · ${task.matter.title}` : ""}
+            </p>
+          )}
           <p className="text-xs text-gray-500">
             {task.dueDate
               ? overdue
                 ? `Overdue · ${dayjs(task.dueDate).format("MMM D")}`
                 : `Due ${dayjs(task.dueDate).format("MMM D")}`
               : "No due date"}
+          </p>
+          <p className="text-xs text-gray-500 truncate">
+            Assigned to: {assignedStaff.join(", ") || "Unassigned"}
           </p>
         </div>
         <span
@@ -176,44 +193,6 @@ const CompactTaskRow = React.memo(({ task }) => {
             ? "Done"
             : overdue
               ? "Overdue"
-              : "Pending"}
-        </span>
-      </div>
-    </Link>
-  );
-});
-
-const CompactLitigationStepRow = React.memo(({ step }) => {
-  const overdue =
-    step.dueDate && dayjs(step.dueDate).isBefore(now, "day");
-
-  return (
-    <Link
-      to={`/dashboard/matters/litigation/${step.matterId}`}
-      className="block p-3 rounded-xl border border-gray-100 hover:border-gray-200 hover:bg-gray-50 transition-all hover:shadow-md">
-      <div className="flex items-center gap-3">
-        <FileTextOutlined
-          className={`text-base ${overdue ? "text-red-500" : "text-violet-500"}`}
-        />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-gray-900 truncate">
-            {step.title}
-          </p>
-          <p className="text-xs text-gray-500 truncate">
-            {step.matter?.matterNumber || step.suitNo || "Litigation matter"}
-            {step.matter?.title ? ` · ${step.matter.title}` : ""}
-          </p>
-        </div>
-        <span
-          className={`text-xs font-medium whitespace-nowrap ${
-            overdue ? "text-red-600" : "text-gray-500"
-          }`}>
-          {step.dueDate
-            ? overdue
-              ? `Overdue · ${dayjs(step.dueDate).format("MMM D")}`
-              : `Due ${dayjs(step.dueDate).format("MMM D")}`
-            : step.status === "in-progress"
-              ? "In progress"
               : "Pending"}
         </span>
       </div>
@@ -248,14 +227,14 @@ const Dashboard = () => {
     myMattersSummary,
   } = useSelector((state) => state.matter);
 
-  const taskEntities = useSelector((state) => state.task?.entities);
   const litigationState = useSelector((state) => state.litigation);
 
   const hearings = litigationState?.upcomingHearings ?? [];
   const hearingsLoading = litigationState?.statsLoading ?? false;
-  const myLitigationSteps = useSelector(selectMyLitigationSteps);
-  const myLitigationStepsLoading = useSelector(selectMyLitigationStepsLoading);
-  const myLitigationStepsError = useSelector(selectMyLitigationStepsError);
+  const firmTasks = useSelector(selectDashboardTasks);
+  const firmTaskTotal = useSelector(selectDashboardTasksTotal);
+  const firmTasksLoading = useSelector(selectDashboardTasksLoading);
+  const firmTasksError = useSelector(selectDashboardTasksError);
 
   const { isStaff, isClient, isVerified } = useAdminHook();
 
@@ -276,26 +255,28 @@ const Dashboard = () => {
   }, [dispatch, isClient, matterStats, myMattersSummary]);
 
   useEffect(() => {
-    if (!isClient) dispatch(fetchMyLitigationSteps());
+    if (!isClient) {
+      dispatch(fetchDashboardTasks());
+    }
   }, [dispatch, isClient]);
 
-  const tasksData = useMemo(
-    () => (taskEntities ? Object.values(taskEntities) : []),
-    [taskEntities],
-  );
-
-  const tasksForMe = useMemo(
-    () => tasksData.filter((t) => t.status !== "completed").slice(0, 5),
-    [tasksData],
+  const tasksForFirm = useMemo(
+    () =>
+      firmTasks
+        .filter((task) => !["completed", "cancelled"].includes(task.status))
+        .slice(0, 5),
+    [firmTasks],
   );
 
   const overdueCount = useMemo(
     () =>
-      tasksData.filter(
-        (t) =>
-          t.status !== "completed" && t.dueDate && dayjs(t.dueDate).isBefore(now, "day"),
+      firmTasks.filter(
+        (task) =>
+          !["completed", "cancelled"].includes(task.status) &&
+          task.dueDate &&
+          dayjs(task.dueDate).isBefore(now, "day"),
       ).length,
-    [tasksData],
+    [firmTasks],
   );
 
   const upcomingHearings = useMemo(
@@ -361,8 +342,8 @@ const Dashboard = () => {
                     />
                     <StatCard
                       icon={FaTasks}
-                      value={tasksForMe.length}
-                      label="Pending Tasks"
+                      value={firmTaskTotal}
+                      label="Open Matter Tasks"
                       href="/dashboard/tasks"
                       gradient="from-emerald-600 to-emerald-700"
                     />
@@ -406,15 +387,22 @@ const Dashboard = () => {
                     title={
                       <CardHeader
                         icon={<ClockCircleOutlined className="text-warning-500" />}
-                        title="My Tasks"
+                        title="Matter Tasks / Steps to Be Taken"
                         viewAllTo="/dashboard/tasks"
                       />
                     }>
-                    {matterLoading ? (
+                    {firmTasksLoading ? (
                       <Skeleton active paragraph={{ rows: 5 }} />
-                    ) : tasksForMe.length > 0 ? (
+                    ) : firmTasksError ? (
+                      <Alert
+                        type="error"
+                        showIcon
+                        message="Could not load matter tasks"
+                        description={firmTasksError}
+                      />
+                    ) : tasksForFirm.length > 0 ? (
                       <div className="space-y-2">
-                        {tasksForMe.map((t) => (
+                        {tasksForFirm.map((t) => (
                           <CompactTaskRow key={t._id} task={t} />
                         ))}
                       </div>
@@ -423,43 +411,6 @@ const Dashboard = () => {
                     )}
                   </Card>
                 </div>
-
-                <Card
-                  className="shadow-lg border-border rounded-2xl mb-8"
-                  bordered={false}
-                  title={
-                    <CardHeader
-                      icon={<FileTextOutlined className="text-violet-500" />}
-                      title="My Litigation Steps"
-                      viewAllTo="/dashboard/matters/litigation"
-                    />
-                  }>
-                  {myLitigationStepsLoading ? (
-                    <Skeleton active paragraph={{ rows: 3 }} />
-                  ) : myLitigationStepsError ? (
-                    <Alert
-                      type="error"
-                      showIcon
-                      message="Could not load assigned litigation steps"
-                      description={
-                        typeof myLitigationStepsError === "string"
-                          ? myLitigationStepsError
-                          : "An error occurred while loading your reminders."
-                      }
-                    />
-                  ) : myLitigationSteps.length > 0 ? (
-                    <div className="space-y-2">
-                      {myLitigationSteps.slice(0, 5).map((step) => (
-                        <CompactLitigationStepRow key={step._id} step={step} />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      icon={FileTextOutlined}
-                      text="No open litigation steps assigned to you"
-                    />
-                  )}
-                </Card>
 
                 <Card
                   className="shadow-lg border-border rounded-2xl mb-8"

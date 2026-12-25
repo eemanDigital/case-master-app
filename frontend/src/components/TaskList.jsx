@@ -74,7 +74,7 @@ const COLORS = {
   rejected: "#f5222d",
 };
 
-const TaskList = () => {
+const TaskList = ({ matterId, matterType }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -119,6 +119,7 @@ const TaskList = () => {
       priority: priorityFilter !== "all" ? priorityFilter : undefined,
       category: categoryFilter !== "all" ? categoryFilter : undefined,
       search: searchText || undefined,
+      matterId: matterId || undefined,
     };
     dispatch(fetchTasks(params));
   }, [
@@ -129,6 +130,7 @@ const TaskList = () => {
     priorityFilter,
     categoryFilter,
     searchText,
+    matterId,
   ]);
 
   // Responsive handling
@@ -1092,7 +1094,7 @@ const TaskList = () => {
           </div>
           {isStaff && (
             <Suspense fallback={<Button loading>Loading...</Button>}>
-              <CreateTaskForm>
+              <CreateTaskForm matterId={matterId} matterType={matterType}>
                 <Button
                   type="primary"
                   size="large"

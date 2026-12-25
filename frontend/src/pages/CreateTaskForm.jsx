@@ -1,5 +1,5 @@
 import notify from "../utils/notify";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import useModal from "../hooks/useModal";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -11,6 +11,7 @@ import { sendAutomatedCustomEmail } from "../redux/features/emails/emailSlice";
 import { getUsers, selectUsers } from "../redux/features/auth/authSlice";
 import { formatDate } from "../utils/formatDate";
 import { Checkbox, Form, Modal, Space, Typography } from "antd";
+import PropTypes from "prop-types";
 import { MailOutlined, PlusOutlined } from "@ant-design/icons";
 
 import ButtonWithIcon from "../components/ButtonWithIcon";
@@ -18,7 +19,7 @@ import TaskFormBase from "../components/tasks/TaskFormBase";
 
 const { Text, Title } = Typography;
 
-const CreateTaskForm = () => {
+const CreateTaskForm = ({ matterId, matterType }) => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
   const allUsers = useSelector(selectUsers);
@@ -28,6 +29,10 @@ const CreateTaskForm = () => {
   const [form] = Form.useForm();
   const [selectedAssignees, setSelectedAssignees] = useState([]);
   const [sendEmailNotification, setSendEmailNotification] = useState(false);
+  const taskInitialValues = useMemo(
+    () => (matterId ? { matter: matterId, matterType } : undefined),
+    [matterId, matterType],
+  );
 
   // Fetch users when modal opens
   useEffect(() => {
@@ -113,6 +118,7 @@ const CreateTaskForm = () => {
           dueDate: values.dueDate ? values.dueDate.toDate() : new Date(),
           taskPriority: values.taskPriority || "medium",
           status: values.status || "pending",
+          isPrivate: values.isPrivate || false,
           category: values.category || "other",
           estimatedEffort: values.estimatedEffort || 0,
           tags: values.tags
@@ -275,6 +281,7 @@ const CreateTaskForm = () => {
           loading={loading}
           submitText="Create Task"
           onValuesChange={handleFormValuesChange}
+          initialValues={taskInitialValues}
           footerContent={
             selectedAssignees.length > 0 && (
               <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2">
@@ -308,6 +315,11 @@ const CreateTaskForm = () => {
       </Modal>
     </>
   );
+};
+
+CreateTaskForm.propTypes = {
+  matterId: PropTypes.string,
+  matterType: PropTypes.string,
 };
 
 export default CreateTaskForm;

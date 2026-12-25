@@ -2,8 +2,25 @@ const Task = require("../models/taskModel");
 const File = require("../models/fileModel");
 const AppError = require("../utils/appError");
 const catchAsync = require("../utils/catchAsync");
+const {
+  canViewTask,
+  getTaskVisibilityFilter,
+} = require("../utils/taskVisibility");
 const r2Service = require("../services/r2Service");
 const path = require("path");
+
+exports.checkTaskVisibility = catchAsync(async (req, res, next, taskId) => {
+  const task = await Task.findOne({
+    _id: taskId,
+    firmId: req.firmId,
+  }).select("isPrivate createdBy assignees.user");
+
+  if (task && !canViewTask(task, req.user._id)) {
+    return next(new AppError("Task not found", 404));
+  }
+
+  next();
+});
 
 /**
  * @typedef {import('../models/taskModel').Task} Task
@@ -34,9 +51,9 @@ exports.createTask = catchAsync(async (req, res, next) => {
   } = req.body;
 
   const taskData = {
+    ...rest,
     createdBy: req.user.id,
     firmId: req.firmId,
-    ...rest,
   };
 
   // Handle matter linking
@@ -134,6 +151,8 @@ exports.getTasks = catchAsync(async (req, res, next) => {
     page = 1,
     isClient,
     clientUserId,
+    matterOnly,
+    openOnly,
   } = req.query;
 
   // Build filter object with firmId
@@ -145,6 +164,7 @@ exports.getTasks = catchAsync(async (req, res, next) => {
   } else if (includeDeleted !== "true") {
     filter.isDeleted = { $ne: true };
   }
+  filter.$and = [getTaskVisibilityFilter(req.user._id)];
 
   // Add filters
   if (status) filter.status = status;
@@ -181,6 +201,12 @@ exports.getTasks = catchAsync(async (req, res, next) => {
 
   // Filter by matter
   if (matterId) filter.matter = matterId;
+  if (matterOnly === "true") {
+    filter.matter = { $exists: true, $ne: null };
+  }
+  if (openOnly === "true") {
+    filter.status = { $nin: ["completed", "cancelled"] };
+  }
 
   // Filter by matter type
   if (matterType) filter.matterType = matterType;
@@ -284,6 +310,7 @@ exports.updateTask = catchAsync(async (req, res, next) => {
     referenceDocuments,
     ...updateData
   } = req.body;
+  delete updateData.createdBy;
 
   // Handle matter linking updates
   if (matter !== undefined) {
@@ -656,6 +683,7 @@ exports.getOverdueTasks = catchAsync(async (req, res, next) => {
     dueDate: { $lt: new Date() },
     status: { $nin: ["completed", "cancelled"] },
     isDeleted: { $ne: true },
+    $and: [getTaskVisibilityFilter(req.user._id)],
   })
     .populate("createdBy", "firstName lastName email position")
     .populate("assignees.user", "firstName lastName email position")
@@ -1394,6 +1422,7 @@ exports.getTasksByAssignee = catchAsync(async (req, res, next) => {
     firmId: req.firmId,
     "assignees.user": userId,
     isDeleted: false,
+    $and: [getTaskVisibilityFilter(req.user._id)],
   };
 
   if (status) query.status = status;
@@ -1730,6 +1759,7 @@ exports.getTasksPendingReview = catchAsync(async (req, res, next) => {
     firmId: req.firmId,
     status: "under-review",
     isDeleted: { $ne: true },
+    $and: [getTaskVisibilityFilter(req.user._id)],
   };
 
   // If user wants tasks created by them
