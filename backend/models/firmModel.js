@@ -409,10 +409,6 @@ firmSchema.methods.canCreateMatter = async function () {
     "completed",
     "closed",
     "archived",
-    "settled",
-    "withdrawn",
-    "won",
-    "lost",
   ];
 
   const activeCount = await Matter.countDocuments({
@@ -443,10 +439,6 @@ firmSchema.methods.syncMatterCount = async function () {
     "completed",
     "closed",
     "archived",
-    "settled",
-    "withdrawn",
-    "won",
-    "lost",
   ];
 
   const activeCount = await Matter.countDocuments({

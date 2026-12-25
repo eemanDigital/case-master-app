@@ -96,9 +96,10 @@ export const APPEAL_STATUS = [
 export const MATTER_STATUS = [
   { value: "active", label: "Active", color: "processing" },
   { value: "pending", label: "Pending", color: "warning" },
+  { value: "on-hold", label: "On Hold", color: "default" },
   { value: "completed", label: "Completed", color: "success" },
   { value: "closed", label: "Closed", color: "default" },
-  { value: "settled", label: "Settled", color: "cyan" },
+  { value: "archived", label: "Archived", color: "purple" },
 ];
 
 // Priority Levels

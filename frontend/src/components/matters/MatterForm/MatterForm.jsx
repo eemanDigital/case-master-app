@@ -822,10 +822,27 @@ const MatterForm = memo(
                   <Form.Item
                     name="status"
                     label="Status"
-                    rules={[{ required: true, message: "Status is required" }]}>
+                    rules={[
+                      { required: true, message: "Status is required" },
+                    ]}
+                    tooltip="Active: substantive work is ongoing. Pending: awaiting court, client, opposing counsel, or an authority. On Hold: the firm has deliberately paused work. Completed: the legal work or resolution is finished. Closed: final administrative steps are complete. Archived: retained as an inactive record.">
                     <Select
                       placeholder="Select status"
                       options={MATTER_CONFIG.STATUS_OPTIONS}
+                      onChange={() => setHasUnsavedChanges(true)}
+                    />
+                  </Form.Item>
+                </Col>
+
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    name="outcome"
+                    label="Outcome / Disposition"
+                    tooltip="Record the legal result separately from the matter's operational status.">
+                    <Select
+                      placeholder="Not concluded"
+                      options={MATTER_CONFIG.OUTCOME_OPTIONS}
+                      allowClear
                       onChange={() => setHasUnsavedChanges(true)}
                     />
                   </Form.Item>

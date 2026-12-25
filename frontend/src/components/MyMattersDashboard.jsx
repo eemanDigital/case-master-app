@@ -55,6 +55,7 @@ const MyMattersDashboard = ({ limit = 5, showHeader = true }) => {
   const recentMatters = (myMattersSummary?.recentMatters || []).slice(0, limit);
   const byType = myMattersSummary?.byType || [];
   const byStatus = myMattersSummary?.byStatus || [];
+  const byOutcome = myMattersSummary?.byOutcome || [];
 
   const columns = [
     {
@@ -255,7 +256,7 @@ const MyMattersDashboard = ({ limit = 5, showHeader = true }) => {
       )}
 
       {/* By Status & Type Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
         <Card className="rounded-2xl shadow-lg" title="Matters by Status">
           {byStatus.length > 0 ? (
             <div className="space-y-3">
@@ -272,6 +273,25 @@ const MyMattersDashboard = ({ limit = 5, showHeader = true }) => {
             </div>
           ) : (
             <Empty description="No data" />
+          )}
+        </Card>
+
+        <Card className="rounded-2xl shadow-lg" title="Matters by Outcome">
+          {byOutcome.length > 0 ? (
+            <div className="space-y-3">
+              {byOutcome.map((item) => (
+                <div
+                  key={item._id}
+                  className="flex items-center justify-between">
+                  <Tag className="uppercase">
+                    {item._id.replace("-", " ")}
+                  </Tag>
+                  <span className="font-semibold">{item.count}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Empty description="No outcomes recorded" />
           )}
         </Card>
 

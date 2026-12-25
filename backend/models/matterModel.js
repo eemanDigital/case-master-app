@@ -256,15 +256,27 @@ const matterSchema = new mongoose.Schema(
           "completed",
           "closed",
           "archived",
-          "settled",
-          "withdrawn",
-          "won",
-          "lost",
         ],
         message: "Invalid matter status",
       },
       default: "active",
       index: true,
+    },
+
+    outcome: {
+      type: String,
+      trim: true,
+      enum: [
+        "won",
+        "lost",
+        "partially-won",
+        "settled",
+        "dismissed",
+        "struck-out",
+        "withdrawn",
+        "other",
+      ],
+      default: null,
     },
 
     priority: {

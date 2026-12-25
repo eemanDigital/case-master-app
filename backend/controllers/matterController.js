@@ -638,7 +638,14 @@ exports.getMatterStats = catchAsync(async (req, res, next) => {
   const firmQuery = { firmId: req.firmId, isDeleted: false };
 
   // Use parallel execution for better performance
-  const [overviewStats, typeStats, statusStats, priorityStats, activityStats] =
+  const [
+    overviewStats,
+    typeStats,
+    statusStats,
+    outcomeStats,
+    priorityStats,
+    activityStats,
+  ] =
     await Promise.all([
       // Overview statistics
       Matter.aggregate([
@@ -704,6 +711,18 @@ exports.getMatterStats = catchAsync(async (req, res, next) => {
         { $sort: { count: -1 } },
       ]),
 
+      // Outcomes describe the legal result, not the operational lifecycle.
+      Matter.aggregate([
+        { $match: { ...firmQuery, outcome: { $nin: [null, ""] } } },
+        {
+          $group: {
+            _id: "$outcome",
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { count: -1 } },
+      ]),
+
       // Statistics by priority
       Matter.aggregate([
         { $match: firmQuery },
@@ -757,6 +776,7 @@ exports.getMatterStats = catchAsync(async (req, res, next) => {
       },
       byType: typeStats,
       byStatus: statusStats,
+      byOutcome: outcomeStats,
       byPriority: priorityStats,
       recentActivity: activityStats,
       myMatters: myMattersCount,
@@ -950,6 +970,7 @@ exports.getMyMattersSummary = catchAsync(async (req, res, next) => {
     recentMatters,
     byType,
     byStatus,
+    byOutcome,
   ] = await Promise.all([
     // Total matters assigned to user
     Matter.countDocuments({
@@ -999,7 +1020,7 @@ exports.getMyMattersSummary = catchAsync(async (req, res, next) => {
     })
       .sort("-dateOpened")
       .limit(5)
-      .select("matterNumber title status priority matterType dateOpened")
+      .select("matterNumber title status outcome priority matterType dateOpened")
       .populate("client", "firstName lastName")
       .lean(),
 
@@ -1036,6 +1057,24 @@ exports.getMyMattersSummary = catchAsync(async (req, res, next) => {
       },
       { $sort: { count: -1 } },
     ]),
+
+    // Matters by legal disposition
+    Matter.aggregate([
+      {
+        $match: {
+          ...firmQuery,
+          accountOfficer: userId,
+          outcome: { $nin: [null, ""] },
+        },
+      },
+      {
+        $group: {
+          _id: "$outcome",
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { count: -1 } },
+    ]),
   ]);
 
   // Calculate completion rate
@@ -1057,6 +1096,7 @@ exports.getMyMattersSummary = catchAsync(async (req, res, next) => {
       recentMatters,
       byType,
       byStatus,
+      byOutcome,
     },
   });
 });

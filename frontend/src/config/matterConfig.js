@@ -11,7 +11,7 @@ export const MATTER_CONFIG = {
     { value: "lower_court", label: "Small Matter", color: "cyan", icon: "🏛️" },
   ],
 
-  // Status Options - MATCHES BACKEND ENUM
+  // Operational lifecycle, independent of case disposition.
   STATUS_OPTIONS: [
     { value: "active", label: "Active", color: "green" },
     { value: "pending", label: "Pending", color: "orange" },
@@ -19,10 +19,17 @@ export const MATTER_CONFIG = {
     { value: "completed", label: "Completed", color: "blue" },
     { value: "closed", label: "Closed", color: "gray" },
     { value: "archived", label: "Archived", color: "purple" },
-    { value: "settled", label: "Settled", color: "lime" },
-    { value: "withdrawn", label: "Withdrawn", color: "red" },
-    { value: "won", label: "Won", color: "success" },
-    { value: "lost", label: "Lost", color: "error" },
+  ],
+
+  OUTCOME_OPTIONS: [
+    { value: "won", label: "Won" },
+    { value: "lost", label: "Lost" },
+    { value: "partially-won", label: "Partially Won" },
+    { value: "settled", label: "Settled" },
+    { value: "dismissed", label: "Dismissed" },
+    { value: "struck-out", label: "Struck Out" },
+    { value: "withdrawn", label: "Withdrawn" },
+    { value: "other", label: "Other" },
   ],
 
   // Priority Options - MATCHES BACKEND ENUM

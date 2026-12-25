@@ -27,7 +27,6 @@ import { useNavigate } from "react-router-dom";
 // matterType: litigation | corporate | advisory | retainer | property | general | lower_court
 // priority:   low | medium | high | urgent
 // status:     active | pending | on-hold | completed | closed | archived
-//             | settled | withdrawn | won | lost
 const MATTER_TYPES = {
   litigation: { label: "Litigation", Icon: FileTextOutlined },
   lower_court: { label: "Small Matter", Icon: BankOutlined },
@@ -52,22 +51,10 @@ const STATUSES = {
   completed: { label: "Completed", color: "#1d4ed8" },
   closed: { label: "Closed", color: "#475569" },
   archived: { label: "Archived", color: "#64748b" },
-  settled: { label: "Settled", color: "#15803d" },
-  withdrawn: { label: "Withdrawn", color: "#be185d" },
-  won: { label: "Won", color: "#15803d" },
-  lost: { label: "Lost", color: "#b91c1c" },
 };
 
 // Statuses that are finished should not show an alarming red aging bar.
-const CLOSED_STATUSES = new Set([
-  "completed",
-  "closed",
-  "archived",
-  "settled",
-  "withdrawn",
-  "won",
-  "lost",
-]);
+const CLOSED_STATUSES = new Set(["completed", "closed", "archived"]);
 
 const FALLBACK_TYPE = MATTER_TYPES.general;
 const FALLBACK_PRIORITY = PRIORITIES.medium;
@@ -352,6 +339,11 @@ const MatterCard = memo(
               style={{ backgroundColor: statusConfig.color }}>
               {statusConfig.label}
             </span>
+            {matter.outcome && (
+              <span className="inline-flex items-center h-[18px] px-1.5 text-[9px] font-bold uppercase tracking-[0.1em] text-slate-700 bg-slate-100 rounded-[3px] shrink-0">
+                {titleCase(matter.outcome)}
+              </span>
+            )}
             <span
               className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0"
               style={{ color: priorityConfig.color }}>

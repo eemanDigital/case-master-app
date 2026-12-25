@@ -155,7 +155,7 @@ const SLOTS = [
   },
   {
     type: "litigation", nature: "tax law", category: "civil",
-    status: "won", priority: "medium", billing: "contingency",
+    status: "completed", outcome: "won", priority: "medium", billing: "contingency",
     tags: ["tax", "assessment appeal"],
     upcoming: true, hearingInDays: 0, stage: "closed",
   },
@@ -345,6 +345,7 @@ async function seedFirmMatters(firm, firmIndex) {
         firm.name,
       ),
       status: slot.status,
+      outcome: slot.outcome,
       priority: slot.priority,
       client: client._id,
       accountOfficer: [officer._id],
@@ -367,7 +368,7 @@ async function seedFirmMatters(firm, firmIndex) {
       stepsToBeTaken: [{ name: "File next process" }, { name: "Schedule conference with counsel" }],
       dateOpened: daysAgo(40 + ((i * 13) % 400)),
       expectedClosureDate: slot.status === "active" || slot.status === "pending" ? daysFromNow(60 + ((i * 29) % 300)) : undefined,
-      actualClosureDate: ["completed", "won", "settled", "closed"].includes(slot.status)
+      actualClosureDate: ["completed", "closed"].includes(slot.status)
         ? daysAgo(5 + ((i * 7) % 25))
         : undefined,
       lastActivityDate: daysAgo(1 + (i % 15)),
@@ -489,7 +490,7 @@ async function seedFirmMatters(firm, firmIndex) {
         ],
       };
 
-      if (slot.status === "won") {
+      if (slot.outcome === "won") {
         litigationData.judgment = {
           judgmentDate: daysAgo(6),
           judgmentSummary: "Judgment delivered in favour of the client; assessment struck out.",
@@ -501,7 +502,7 @@ async function seedFirmMatters(firm, firmIndex) {
         litigationData.settlement = {};
       }
 
-      if (slot.status === "settled") {
+      if (slot.outcome === "settled") {
         litigationData.settlement = {
           isSettled: true,
           settlementDate: daysAgo(10),

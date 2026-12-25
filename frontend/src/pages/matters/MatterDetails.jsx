@@ -166,13 +166,20 @@ const MatterDetails = () => {
     );
   };
 
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status, outcome) => {
     return (
-      <Tag
-        color={getStatusColor(status)}
-        className="capitalize font-medium px-2 py-1 text-xs md:text-sm">
-        {status}
-      </Tag>
+      <>
+        <Tag
+          color={getStatusColor(status)}
+          className="capitalize font-medium px-2 py-1 text-xs md:text-sm">
+          {status?.replace("-", " ")}
+        </Tag>
+        {outcome && (
+          <Tag className="capitalize font-medium px-2 py-1 text-xs md:text-sm">
+            {outcome.replace("-", " ")}
+          </Tag>
+        )}
+      </>
     );
   };
 
@@ -316,7 +323,7 @@ const MatterDetails = () => {
                   className="px-2 py-0.5 text-xs">
                   {matter.matterType}
                 </Tag>
-                {getStatusBadge(matter.status)}
+                {getStatusBadge(matter.status, matter.outcome)}
                 {screens.xs ? null : getPriorityBadge(matter.priority)}
               </div>
             </div>

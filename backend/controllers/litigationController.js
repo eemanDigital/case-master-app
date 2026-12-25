@@ -2006,23 +2006,14 @@ exports.recordJudgment = catchAsync(async (req, res, next) => {
     { new: true, runValidators: true },
   );
 
-  if (judgmentData.outcome) {
-    const statusMap = {
-      won: "won",
-      lost: "lost",
-      "partially-won": "completed",
-      dismissed: "closed",
-      "struck-out": "closed",
-    };
-
-    if (statusMap[judgmentData.outcome]) {
-      matter.status = statusMap[judgmentData.outcome];
-      if (judgmentData.judgmentDate) {
-        matter.actualClosureDate = judgmentData.judgmentDate;
-      }
-      matter.lastActivityDate = new Date();
-      await matter.save();
+  if (judgmentData.outcome && judgmentData.outcome !== "pending") {
+    matter.outcome = judgmentData.outcome;
+    matter.status = "completed";
+    if (judgmentData.judgmentDate) {
+      matter.actualClosureDate = judgmentData.judgmentDate;
     }
+    matter.lastActivityDate = new Date();
+    await matter.save();
   }
 
   res.status(200).json({
@@ -2059,7 +2050,8 @@ exports.recordSettlement = catchAsync(async (req, res, next) => {
     { new: true, runValidators: true },
   );
 
-  matter.status = "settled";
+  matter.status = "completed";
+  matter.outcome = "settled";
   matter.lastActivityDate = new Date();
   if (settlementData.settlementDate) {
     matter.actualClosureDate = settlementData.settlementDate;
@@ -2100,8 +2092,11 @@ exports.fileAppeal = catchAsync(async (req, res, next) => {
     { new: true, runValidators: true },
   );
 
-  // Update matter status and activity
+  // An appeal reopens the matter; the prior outcome no longer describes its
+  // current disposition.
   matter.status = "active";
+  matter.outcome = null;
+  matter.actualClosureDate = undefined;
   matter.lastActivityDate = new Date();
   await matter.save();
 

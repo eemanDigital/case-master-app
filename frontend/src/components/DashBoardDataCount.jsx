@@ -276,6 +276,7 @@ const DashBoardDataCount = ({ matterStats, userStats, loading = false }) => {
 
   const matterTypes = useMemo(() => matterData.byType || [], [matterData]);
   const matterStatuses = useMemo(() => matterData.byStatus || [], [matterData]);
+  const matterOutcomes = useMemo(() => matterData.byOutcome || [], [matterData]);
   const matterPriorities = useMemo(
     () => matterData.byPriority || [],
     [matterData],
@@ -295,8 +296,19 @@ const DashBoardDataCount = ({ matterStats, userStats, loading = false }) => {
     pending: "#F59E0B",
     terminated: "#EF4444",
     completed: "#3B82F6",
+    closed: "#64748B",
+    archived: "#7C3AED",
     "on-hold": "#6B7280",
+  };
+  const outcomeColors = {
+    won: "#10B981",
+    lost: "#EF4444",
+    "partially-won": "#3B82F6",
     settled: "#8B5CF6",
+    dismissed: "#F97316",
+    "struck-out": "#F97316",
+    withdrawn: "#6B7280",
+    other: "#64748B",
   };
 
   const priorityColors = {
@@ -307,6 +319,7 @@ const DashBoardDataCount = ({ matterStats, userStats, loading = false }) => {
 
   const totalTypeCount = matterTypes.reduce((acc, t) => acc + t.count, 0);
   const totalStatusCount = matterStatuses.reduce((acc, s) => acc + s.count, 0);
+  const totalOutcomeCount = matterOutcomes.reduce((acc, s) => acc + s.count, 0);
 
   console.log("Matter Stats:", matterData);
   console.log("User Stats:", userStatistics);
@@ -321,7 +334,7 @@ const DashBoardDataCount = ({ matterStats, userStats, loading = false }) => {
 
       {!loading && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6">
             <Card className="border-0 rounded-2xl shadow-lg hover:shadow-xl transition-shadow">
               <div className="flex items-center gap-3 mb-4">
                 <div className="p-2 rounded-lg bg-blue-100">
@@ -343,6 +356,32 @@ const DashBoardDataCount = ({ matterStats, userStats, loading = false }) => {
                     color={statusColors[status._id] || "#6B7280"}
                   />
                 ))}
+              </div>
+            </Card>
+
+            <Card className="border-0 rounded-2xl shadow-lg hover:shadow-xl transition-shadow">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 rounded-lg bg-emerald-100">
+                  <FaChartPie className="text-emerald-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-800">
+                  Matters by Outcome
+                </h3>
+              </div>
+              <div className="space-y-3">
+                {matterOutcomes.length > 0 ? (
+                  matterOutcomes.map((outcome) => (
+                    <StatBar
+                      key={outcome._id}
+                      label={outcome._id?.replace("-", " ")?.toUpperCase() || "Unknown"}
+                      value={outcome.count}
+                      total={totalOutcomeCount}
+                      color={outcomeColors[outcome._id] || "#6B7280"}
+                    />
+                  ))
+                ) : (
+                  <p className="text-sm text-gray-500">No concluded outcomes recorded.</p>
+                )}
               </div>
             </Card>
 

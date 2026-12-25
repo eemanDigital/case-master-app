@@ -47,6 +47,7 @@ const cacComplianceRouter = require("./routes/cacComplianceRoutes");
 
 const AppError = require("./utils/appError");
 const errorController = require("./controllers/errorController");
+const migrateLegacyMatterStatuses = require("./utils/migrateLegacyMatterStatuses");
 
 // ============================================
 // GLOBAL ERROR HANDLERS
@@ -532,7 +533,20 @@ const connectWithRetry = async (retries = 5, delay = 5000) => {
 connectWithRetry();
 
 // Start reminder service after database connection
-mongoose.connection.once("open", () => {
+mongoose.connection.once("open", async () => {
+  try {
+    const migratedCount = await migrateLegacyMatterStatuses();
+    if (migratedCount > 0) {
+      console.log(
+        `✅ Migrated ${migratedCount} legacy matter status/outcome record(s)`,
+      );
+    }
+  } catch (error) {
+    console.error("❌ Failed to migrate legacy matter statuses:", error);
+    process.exit(1);
+    return;
+  }
+
   console.log("✅ Database connected, starting services...");
 
   // Start CAC Compliance Scheduler
