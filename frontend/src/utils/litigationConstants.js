@@ -39,11 +39,23 @@ export const COMMENCEMENT_MODES = [
 // Case Stages - Exactly matching model enum
 export const CASE_STAGES = [
   { value: "pre-filing", label: "Pre-Filing", color: "cyan" },
+  { value: "filed", label: "Filed", color: "blue" },
+  { value: "service", label: "Service", color: "blue" },
+  { value: "pleadings", label: "Pleadings", color: "blue" },
+  { value: "discovery", label: "Discovery", color: "blue" },
   { value: "pre-trial", label: "Pre-Trial", color: "blue" },
   { value: "trial", label: "Trial", color: "orange" },
+  { value: "ruling", label: "Ruling", color: "purple" },
+  { value: "arraignment", label: "Arraignment", color: "blue" },
+  { value: "bail", label: "Bail", color: "cyan" },
+  { value: "plea", label: "Plea", color: "cyan" },
+  { value: "prosecution", label: "Prosecution", color: "orange" },
+  { value: "defence", label: "Defence", color: "orange" },
+  { value: "verdict", label: "Verdict", color: "purple" },
   { value: "judgment", label: "Judgment", color: "purple" },
   { value: "appeal", label: "Appeal", color: "cyan" },
   { value: "execution", label: "Execution", color: "geekblue" },
+  { value: "sentencing", label: "Sentencing", color: "purple" },
   { value: "settled", label: "Settled", color: "green" },
   { value: "closed", label: "Closed", color: "default" },
 ];

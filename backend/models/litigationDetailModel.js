@@ -231,6 +231,54 @@ const litigationStepSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+const executionSchema = new mongoose.Schema(
+  {
+    applicationDate: Date,
+    method: {
+      type: String,
+      enum: [
+        "writ-of-fifa",
+        "garnishee-proceedings",
+        "writ-of-possession",
+        "writ-of-delivery",
+        "committal-proceedings",
+        "other",
+      ],
+    },
+    processNumber: { type: String, trim: true, maxlength: 120 },
+    status: {
+      type: String,
+      enum: [
+        "pending",
+        "in-progress",
+        "stayed",
+        "partially-satisfied",
+        "satisfied",
+        "unsatisfied",
+        "withdrawn",
+      ],
+      default: "pending",
+    },
+    stayDate: Date,
+    satisfactionDate: Date,
+    amountRecovered: { type: Number, min: 0 },
+    amountOutstanding: { type: Number, min: 0 },
+    notes: { type: String, trim: true, maxlength: 5000 },
+  },
+  { _id: false },
+);
+
+const stageHistorySchema = new mongoose.Schema(
+  {
+    from: String,
+    to: { type: String, required: true },
+    changedAt: { type: Date, default: Date.now },
+    changedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    reason: { type: String, trim: true, maxlength: 1000 },
+  },
+  { _id: false },
+);
+
 // ============================================
 // LITIGATION DETAIL SCHEMA
 // ============================================
@@ -406,11 +454,14 @@ const litigationDetailSchema = new mongoose.Schema(
       costs: Number,
     },
 
+    execution: executionSchema,
+
     appeal: {
       isAppealed: { type: Boolean, default: false },
       appealDate: Date,
       appealCourt: String,
       appealSuitNo: String,
+      decisionDate: Date,
       appealStatus: {
         type: String,
         enum: ["pending", "won", "lost", "withdrawn", "dismissed"],
@@ -428,15 +479,32 @@ const litigationDetailSchema = new mongoose.Schema(
       type: String,
       enum: [
         "pre-filing",
+        "filed",
+        "service",
+        "pleadings",
+        "discovery",
         "pre-trial",
         "trial",
+        "ruling",
+        "arraignment",
+        "bail",
+        "plea",
+        "prosecution",
+        "defence",
+        "verdict",
         "judgment",
         "appeal",
         "execution",
+        "sentencing",
         "settled",
         "closed",
       ],
       default: "pre-filing",
+    },
+
+    stageHistory: {
+      type: [stageHistorySchema],
+      default: [],
     },
 
     isLandmark: { type: Boolean, default: false },
@@ -468,7 +536,6 @@ const litigationDetailSchema = new mongoose.Schema(
 // ============================================
 // INDEXES
 // ============================================
-
 
 litigationDetailSchema.index({ firmId: 1, suitNo: 1 });
 litigationDetailSchema.index({ firmId: 1, courtName: 1 });

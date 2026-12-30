@@ -19,10 +19,6 @@ describe("api service", () => {
       expect(typeof service.upload).toBe("function");
       expect(typeof service.download).toBe("function");
       expect(typeof service.downloadPost).toBe("function");
-      expect(typeof service.setToken).toBe("function");
-      expect(typeof service.removeToken).toBe("function");
-      expect(typeof service.isAuthenticated).toBe("function");
-      expect(typeof service.getToken).toBe("function");
       expect(typeof service.getBaseURL).toBe("function");
     });
   });

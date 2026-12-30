@@ -20,15 +20,11 @@ const register = async (userData) => {
 
 const login = async (userData) => {
   const response = await api.post(API_URL + "login", userData);
-  if (response.data.token) {
-    apiService.setToken(response.data.token, true);
-  }
   return response.data;
 };
 
 const logout = async () => {
   const response = await api.get(API_URL + "logout");
-  apiService.removeToken();
   return response.data.message;
 };
 
@@ -152,17 +148,11 @@ const loginWithCode = async (code, email) => {
   const response = await api.post(API_URL + `loginWithCode/${email}`, {
     loginCode: code,
   });
-  if (response.data.token) {
-    apiService.setToken(response.data.token, true);
-  }
   return response.data;
 };
 
 const loginWithGoogle = async (userToken) => {
   const response = await api.post(API_URL + "google/callback", userToken);
-  if (response.data.token) {
-    apiService.setToken(response.data.token, true);
-  }
   return response.data;
 };
 

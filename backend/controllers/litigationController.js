@@ -9,6 +9,12 @@ const dayjs = require("dayjs");
 const isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
 const isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 const AppError = require("../utils/appError");
+const {
+  validateLitigationStage,
+  recordStageTransition,
+  syncMatterDisposition,
+  validateMatterDisposition,
+} = require("../utils/matterLifecycle");
 const { getHearingPhaseInfo } = require("../utils/hearingPhase");
 const PaginationServiceFactory = require("../services/PaginationServiceFactory");
 const path = require("path");
@@ -299,7 +305,17 @@ exports.searchLitigationMatters = catchAsync(async (req, res, next) => {
 
 exports.createLitigationDetails = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const litigationData = req.body;
+  const { lifecycleReason, ...litigationData } = req.body;
+  [
+    "matterId",
+    "firmId",
+    "stageHistory",
+    "createdBy",
+    "createdAt",
+    "isDeleted",
+    "deletedAt",
+    "deletedBy",
+  ].forEach((field) => delete litigationData[field]);
 
   const matter = await Matter.findOne({
     _id: matterId,
@@ -329,13 +345,20 @@ exports.createLitigationDetails = catchAsync(async (req, res, next) => {
     ...litigationData,
   });
 
+  validateLitigationStage(litigationDetail);
+  syncMatterDisposition(
+    matter,
+    litigationDetail,
+    "litigation-update",
+    req.user._id,
+    lifecycleReason,
+  );
+  validateMatterDisposition(matter, litigationDetail);
   await litigationDetail.save();
 
-  // Update matter status if litigation details created
-  if (litigationDetail.currentStage) {
-    matter.lastActivityDate = new Date();
-    await matter.save();
-  }
+  matter.lastActivityDate = new Date();
+  matter.lastModifiedBy = req.user._id;
+  await matter.save();
 
   res.status(201).json({
     status: "success",
@@ -400,7 +423,17 @@ exports.getLitigationDetails = catchAsync(async (req, res, next) => {
 
 exports.updateLitigationDetails = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const updateData = req.body;
+  const { lifecycleReason, ...updateData } = req.body;
+  [
+    "matterId",
+    "firmId",
+    "stageHistory",
+    "createdBy",
+    "createdAt",
+    "isDeleted",
+    "deletedAt",
+    "deletedBy",
+  ].forEach((field) => delete updateData[field]);
 
   const litigationDetail = await LitigationDetail.findOne({
     matterId,
@@ -411,13 +444,37 @@ exports.updateLitigationDetails = catchAsync(async (req, res, next) => {
     return next(new AppError("Litigation details not found", 404));
   }
 
-  litigationDetail.set(updateData);
-  await litigationDetail.save();
-
-  // Update matter last activity
-  await Matter.findByIdAndUpdate(matterId, {
-    lastActivityDate: new Date(),
+  const matter = await Matter.findOne({
+    _id: matterId,
+    firmId: req.firmId,
+    matterType: "litigation",
+    isDeleted: false,
   });
+  if (!matter) {
+    return next(new AppError("Litigation matter not found", 404));
+  }
+
+  const previousStage = litigationDetail.currentStage;
+  litigationDetail.set(updateData);
+  validateLitigationStage(litigationDetail);
+  recordStageTransition(
+    litigationDetail,
+    previousStage,
+    req.user._id,
+    lifecycleReason,
+  );
+  syncMatterDisposition(
+    matter,
+    litigationDetail,
+    "litigation-update",
+    req.user._id,
+    lifecycleReason,
+  );
+  validateMatterDisposition(matter, litigationDetail);
+  await litigationDetail.save();
+  matter.lastActivityDate = new Date();
+  matter.lastModifiedBy = req.user._id;
+  await matter.save();
 
   res.status(200).json({
     status: "success",
@@ -1984,7 +2041,7 @@ exports.deleteProcessFiled = catchAsync(async (req, res, next) => {
 
 exports.recordJudgment = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const judgmentData = req.body;
+  const { lifecycleReason, ...judgmentData } = req.body;
 
   const matter = await Matter.findOne({
     _id: matterId,
@@ -1997,24 +2054,37 @@ exports.recordJudgment = catchAsync(async (req, res, next) => {
     return next(new AppError("Litigation matter not found", 404));
   }
 
-  const litigationDetail = await LitigationDetail.findOneAndUpdate(
-    { matterId, firmId: req.firmId },
-    {
-      judgment: judgmentData,
-      currentStage: "judgment",
-    },
-    { new: true, runValidators: true },
-  );
-
-  if (judgmentData.outcome && judgmentData.outcome !== "pending") {
-    matter.outcome = judgmentData.outcome;
-    matter.status = "completed";
-    if (judgmentData.judgmentDate) {
-      matter.actualClosureDate = judgmentData.judgmentDate;
-    }
-    matter.lastActivityDate = new Date();
-    await matter.save();
+  const litigationDetail = await LitigationDetail.findOne({
+    matterId,
+    firmId: req.firmId,
+  });
+  if (!litigationDetail) {
+    return next(new AppError("Litigation details not found", 404));
   }
+
+  const previousStage = litigationDetail.currentStage;
+  litigationDetail.judgment = judgmentData;
+  litigationDetail.currentStage = litigationDetail.appeal?.isAppealed
+    ? "appeal"
+    : "judgment";
+  validateLitigationStage(litigationDetail);
+  recordStageTransition(
+    litigationDetail,
+    previousStage,
+    req.user._id,
+    lifecycleReason,
+  );
+  syncMatterDisposition(
+    matter,
+    litigationDetail,
+    "judgment",
+    req.user._id,
+    lifecycleReason,
+  );
+  await litigationDetail.save();
+  matter.lastActivityDate = new Date();
+  matter.lastModifiedBy = req.user._id;
+  await matter.save();
 
   res.status(200).json({
     status: "success",
@@ -2028,7 +2098,7 @@ exports.recordJudgment = catchAsync(async (req, res, next) => {
 
 exports.recordSettlement = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const settlementData = req.body;
+  const { lifecycleReason, ...settlementData } = req.body;
 
   const matter = await Matter.findOne({
     _id: matterId,
@@ -2041,21 +2111,38 @@ exports.recordSettlement = catchAsync(async (req, res, next) => {
     return next(new AppError("Litigation matter not found", 404));
   }
 
-  const litigationDetail = await LitigationDetail.findOneAndUpdate(
-    { matterId, firmId: req.firmId },
-    {
-      settlement: { ...settlementData, isSettled: true },
-      currentStage: "settled",
-    },
-    { new: true, runValidators: true },
-  );
-
-  matter.status = "completed";
-  matter.outcome = "settled";
-  matter.lastActivityDate = new Date();
-  if (settlementData.settlementDate) {
-    matter.actualClosureDate = settlementData.settlementDate;
+  const litigationDetail = await LitigationDetail.findOne({
+    matterId,
+    firmId: req.firmId,
+  });
+  if (!litigationDetail) {
+    return next(new AppError("Litigation details not found", 404));
   }
+
+  const previousStage = litigationDetail.currentStage;
+  litigationDetail.settlement = {
+    ...litigationDetail.settlement?.toObject?.(),
+    ...settlementData,
+    isSettled: true,
+  };
+  litigationDetail.currentStage = "settled";
+  validateLitigationStage(litigationDetail);
+  recordStageTransition(
+    litigationDetail,
+    previousStage,
+    req.user._id,
+    lifecycleReason,
+  );
+  syncMatterDisposition(
+    matter,
+    litigationDetail,
+    "settlement",
+    req.user._id,
+    lifecycleReason,
+  );
+  await litigationDetail.save();
+  matter.lastActivityDate = new Date();
+  matter.lastModifiedBy = req.user._id;
   await matter.save();
 
   res.status(200).json({
@@ -2070,7 +2157,7 @@ exports.recordSettlement = catchAsync(async (req, res, next) => {
 
 exports.fileAppeal = catchAsync(async (req, res, next) => {
   const { matterId } = req.params;
-  const appealData = req.body;
+  const { lifecycleReason, ...appealData } = req.body;
 
   const matter = await Matter.findOne({
     _id: matterId,
@@ -2083,21 +2170,39 @@ exports.fileAppeal = catchAsync(async (req, res, next) => {
     return next(new AppError("Litigation matter not found", 404));
   }
 
-  const litigationDetail = await LitigationDetail.findOneAndUpdate(
-    { matterId, firmId: req.firmId },
-    {
-      appeal: { ...appealData, isAppealed: true },
-      currentStage: "appeal",
-    },
-    { new: true, runValidators: true },
-  );
+  const litigationDetail = await LitigationDetail.findOne({
+    matterId,
+    firmId: req.firmId,
+  });
+  if (!litigationDetail) {
+    return next(new AppError("Litigation details not found", 404));
+  }
 
-  // An appeal reopens the matter; the prior outcome no longer describes its
-  // current disposition.
-  matter.status = "active";
-  matter.outcome = null;
-  matter.actualClosureDate = undefined;
+  const previousStage = litigationDetail.currentStage;
+  litigationDetail.appeal = {
+    ...litigationDetail.appeal?.toObject?.(),
+    appealStatus: "pending",
+    ...appealData,
+    isAppealed: true,
+  };
+  litigationDetail.currentStage = "appeal";
+  validateLitigationStage(litigationDetail);
+  recordStageTransition(
+    litigationDetail,
+    previousStage,
+    req.user._id,
+    lifecycleReason,
+  );
+  syncMatterDisposition(
+    matter,
+    litigationDetail,
+    "appeal",
+    req.user._id,
+    lifecycleReason,
+  );
+  await litigationDetail.save();
   matter.lastActivityDate = new Date();
+  matter.lastModifiedBy = req.user._id;
   await matter.save();
 
   res.status(200).json({
@@ -3083,11 +3188,24 @@ exports.generateLitigationReportPdf = catchAsync(async (req, res, next) => {
     others: "Other",
   };
   const LitigationStage = {
+    "pre-filing": "Pre-Filing",
+    filed: "Filed",
+    service: "Service",
+    pleadings: "Pleadings",
+    discovery: "Discovery",
     "pre-trial": "Pre-Trial",
     trial: "Trial",
+    ruling: "Ruling",
+    arraignment: "Arraignment",
+    bail: "Bail",
+    plea: "Plea",
+    prosecution: "Prosecution",
+    defence: "Defence",
+    verdict: "Verdict",
     judgment: "Judgment",
     appeal: "Appeal",
     execution: "Execution",
+    sentencing: "Sentencing",
     settled: "Settled",
     closed: "Closed",
   };
@@ -3363,9 +3481,29 @@ exports.generateLitigationReportPdf = catchAsync(async (req, res, next) => {
         { label: "Appeal Court", value: h(d.appeal.appealCourt) },
         { label: "Appeal Suit Number", value: h(d.appeal.appealSuitNo) },
         { label: "Appeal Status", value: labelOf(LitigationAppealStatus, d.appeal.appealStatus) },
+        { label: "Decision Date", value: fmtDate(d.appeal.decisionDate) },
       ],
       { cols: 2 },
     );
+  }
+
+  if (d.execution) {
+    pdf.addSection("Judgment Execution");
+    pdf.addKeyValueGrid(
+      [
+        { label: "Application Date", value: fmtDate(d.execution.applicationDate) },
+        { label: "Method", value: titleCase(d.execution.method) },
+        { label: "Process Number", value: h(d.execution.processNumber) },
+        { label: "Status", value: titleCase(d.execution.status) },
+        { label: "Stay Date", value: fmtDate(d.execution.stayDate) },
+        { label: "Satisfaction Date", value: fmtDate(d.execution.satisfactionDate) },
+        { label: "Amount Recovered", value: money(d.execution.amountRecovered) },
+        { label: "Amount Outstanding", value: money(d.execution.amountOutstanding) },
+      ],
+      { cols: 2 },
+    );
+    if (d.execution.notes)
+      pdf.addLongTextField("Execution Notes", d.execution.notes);
   }
 
   // ── Settlement ────────────────────────────────────────────────────────────

@@ -132,10 +132,9 @@ class R2Service {
         presignedUrl = null;
       }
 
-      // Generate file URL (public custom domain if configured, otherwise the R2 endpoint)
-      const fileUrl = process.env.R2_PUBLIC_URL
-        ? `${process.env.R2_PUBLIC_URL.replace(/\/+$/, "")}/${objectKey}`
-        : `${R2_ENDPOINT}/${this.bucket}/${objectKey}`;
+      // Do not expose public object URLs. Downloads must use the generated
+      // presigned URL after the application-level tenant authorization check.
+      const fileUrl = null;
 
       return {
         objectKey,

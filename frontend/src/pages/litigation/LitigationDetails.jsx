@@ -193,6 +193,7 @@ const LitigationDetails = () => {
   // ── Destructure detail slices for stable useMemo deps ─────────────────────
   const judgment = litigationDetails?.judgment;
   const appeal = litigationDetails?.appeal;
+  const execution = litigationDetails?.execution;
   const settlement = litigationDetails?.settlement;
   const precedents = litigationDetails?.precedents;
 
@@ -337,6 +338,11 @@ const LitigationDetails = () => {
                 <Descriptions.Item label="Appeal Date">
                   {formatDate(appeal.appealDate)}
                 </Descriptions.Item>
+                {appeal.decisionDate && (
+                  <Descriptions.Item label="Decision Date">
+                    {formatDate(appeal.decisionDate)}
+                  </Descriptions.Item>
+                )}
                 <Descriptions.Item label="Appeal Court">
                   {appeal.appealCourt}
                 </Descriptions.Item>
@@ -352,6 +358,59 @@ const LitigationDetails = () => {
               </Descriptions>
             ) : (
               <EmptySection message="No appeal filed" />
+            )}
+          </TabPane>
+        ),
+      },
+
+      // Execution ────────────────────────────────────────────────────────────
+      {
+        key: "execution",
+        label: (
+          <span
+            className="flex items-center gap-1.5 text-xs font-semibold tracking-wide"
+            aria-label="Execution"
+            title="Execution">
+            <AuditOutlined />
+            <span className="hidden sm:inline">Execution</span>
+          </span>
+        ),
+        children: (
+          <TabPane>
+            {execution?.applicationDate ? (
+              <Descriptions column={{ xs: 1, sm: 2 }} bordered size="small">
+                <Descriptions.Item label="Application Date">
+                  {formatDate(execution.applicationDate)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Method">
+                  {execution.method?.replace(/-/g, " ") || "-"}
+                </Descriptions.Item>
+                <Descriptions.Item label="Process Number">
+                  {execution.processNumber || "-"}
+                </Descriptions.Item>
+                <Descriptions.Item label="Status">
+                  {execution.status?.replace(/-/g, " ") || "-"}
+                </Descriptions.Item>
+                <Descriptions.Item label="Stay Date">
+                  {formatDate(execution.stayDate)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Satisfaction Date">
+                  {formatDate(execution.satisfactionDate)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Amount Recovered">
+                  {formatCurrency(execution.amountRecovered || 0)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Amount Outstanding">
+                  {formatCurrency(execution.amountOutstanding || 0)}
+                </Descriptions.Item>
+                {execution.notes && (
+                  <Descriptions.Item label="Notes" span={2}>
+                    {execution.notes}
+                  </Descriptions.Item>
+                )}
+              </Descriptions>
+            ) : (
+              <EmptySection message="No execution process recorded" />
             )}
           </TabPane>
         ),
@@ -446,6 +505,7 @@ const LitigationDetails = () => {
     stableHearings,
     judgment,
     appeal,
+    execution,
     settlement,
     precedents,
     handleReportRequestHandled,

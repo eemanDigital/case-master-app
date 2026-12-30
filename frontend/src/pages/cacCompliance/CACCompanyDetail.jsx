@@ -1,4 +1,5 @@
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
+import DOMPurify from "dompurify";
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -1067,7 +1068,7 @@ const CACCompanyDetail = () => {
         >
           <div
             className="prose max-w-none p-8 bg-white rounded-lg shadow-inner"
-            dangerouslySetInnerHTML={{ __html: selectedLetter?.content || '' }}
+            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selectedLetter?.content || '') }}
             style={{
               fontFamily: "'Times New Roman', serif",
               fontSize: "12pt",

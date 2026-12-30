@@ -157,6 +157,44 @@ app.use(
   }),
 );
 
+const allowedOrigins = new Set(
+  [
+    "http://localhost:5173",
+    "https://case-master-app.vercel.app",
+    process.env.FRONTEND_URL,
+  ].filter(Boolean),
+);
+
+// Browser cookie authentication requires an explicit origin check for state
+// changing requests. This supplements CORS and blocks cross-site mutations
+// even when a browser sends credentials.
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV !== "production") return next();
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
+
+  const origin = req.get("origin");
+  if (origin && !allowedOrigins.has(origin)) {
+    return res.status(403).json({
+      status: "error",
+      message: "Cross-origin request rejected",
+    });
+  }
+
+  next();
+});
+
+app.use((req, res, next) => {
+  if (req.query.limit) {
+    const parsedLimit = Number.parseInt(req.query.limit, 10);
+    if (Number.isNaN(parsedLimit) || parsedLimit < 1) {
+      req.query.limit = 1;
+    } else {
+      req.query.limit = Math.min(parsedLimit, 100);
+    }
+  }
+  next();
+});
+
 // Body parsers
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(express.json({ limit: "10mb" }));
@@ -473,7 +511,12 @@ app.use(errorController);
 const isProduction = process.env.NODE_ENV === "production";
 
 // Validate required environment variables
-const requiredEnvVars = ["DATABASE", "DATABASE_PASSWORD"];
+const requiredEnvVars = [
+  "DATABASE",
+  "DATABASE_PASSWORD",
+  "JWT_SECRET",
+  "ENCRYPTION_KEY",
+];
 if (isProduction) {
   requiredEnvVars.forEach((envVar) => {
     if (!process.env[envVar]) {

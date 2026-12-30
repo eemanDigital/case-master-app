@@ -118,6 +118,130 @@ MotionDecisionFields.propTypes = {
   ).isRequired,
 };
 
+const EXECUTION_METHODS = [
+  { value: "writ-of-fifa", label: "Writ of Fieri Facias" },
+  { value: "garnishee-proceedings", label: "Garnishee proceedings" },
+  { value: "writ-of-possession", label: "Writ of possession" },
+  { value: "writ-of-delivery", label: "Writ of delivery" },
+  { value: "committal-proceedings", label: "Committal proceedings" },
+  { value: "other", label: "Other" },
+];
+
+const EXECUTION_STATUSES = [
+  { value: "pending", label: "Pending" },
+  { value: "in-progress", label: "In progress" },
+  { value: "stayed", label: "Stayed" },
+  { value: "partially-satisfied", label: "Partially satisfied" },
+  { value: "satisfied", label: "Satisfied" },
+  { value: "unsatisfied", label: "Unsatisfied" },
+  { value: "withdrawn", label: "Withdrawn" },
+];
+
+const ExecutionCard = ({ form }) => {
+  const currentStage = Form.useWatch("currentStage", form);
+  if (currentStage !== "execution") return null;
+
+  return (
+    <Card title="Judgment Execution" className="mb-6">
+      <Alert
+        className="mb-4"
+        type="info"
+        showIcon
+        message="Record the enforcement process and its status. Confirm applicable court rules and deadlines for the relevant jurisdiction."
+      />
+      <Row gutter={16}>
+        <Col xs={24} md={8}>
+          <Form.Item
+            name={["execution", "applicationDate"]}
+            label="Application date"
+            rules={[{ required: true, message: "Application date is required" }]}>
+            <DatePicker
+              style={{ width: "100%" }}
+              format={DATE_FORMAT}
+              placeholder="Select application date"
+            />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={8}>
+          <Form.Item
+            name={["execution", "method"]}
+            label="Enforcement method"
+            rules={[
+              { required: true, message: "Select an enforcement method" },
+            ]}>
+            <Select options={EXECUTION_METHODS} placeholder="Select method" />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={8}>
+          <Form.Item
+            name={["execution", "status"]}
+            label="Execution status"
+            rules={[{ required: true, message: "Select an execution status" }]}>
+            <Select options={EXECUTION_STATUSES} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={8}>
+          <Form.Item
+            name={["execution", "processNumber"]}
+            label="Process number">
+            <Input
+              placeholder="Enter the execution process number"
+              maxLength={120}
+            />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={8}>
+          <Form.Item name={["execution", "stayDate"]} label="Stay date">
+            <DatePicker
+              style={{ width: "100%" }}
+              format={DATE_FORMAT}
+              placeholder="Select stay date"
+            />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={8}>
+          <Form.Item
+            name={["execution", "satisfactionDate"]}
+            label="Satisfaction date"
+            dependencies={[["execution", "status"]]}
+            rules={[
+              ({ getFieldValue }) => ({
+                required:
+                  getFieldValue(["execution", "status"]) === "satisfied",
+                message: "Satisfaction date is required",
+              }),
+            ]}>
+            <DatePicker
+              style={{ width: "100%" }}
+              format={DATE_FORMAT}
+              placeholder="Select satisfaction date"
+            />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={12}>
+          <Form.Item
+            name={["execution", "amountRecovered"]}
+            label="Amount recovered (NGN)">
+            <InputNumber style={{ width: "100%" }} min={0} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={12}>
+          <Form.Item
+            name={["execution", "amountOutstanding"]}
+            label="Amount outstanding (NGN)">
+            <InputNumber style={{ width: "100%" }} min={0} />
+          </Form.Item>
+        </Col>
+        <Col span={24}>
+          <Form.Item name={["execution", "notes"]} label="Execution notes">
+            <Input.TextArea rows={3} maxLength={5000} showCount />
+          </Form.Item>
+        </Col>
+      </Row>
+    </Card>
+  );
+};
+
 const PartyMembersList = ({ fieldName, label }) => (
   <Form.List name={fieldName}>
     {(fields, { add, remove }) => (
@@ -714,6 +838,20 @@ const LitigationForm = ({
       firstParty: formatPartyForForm(initialValues.firstParty),
       secondParty: formatPartyForForm(initialValues.secondParty),
       otherParty: initialValues.otherParty?.map(formatPartyForForm),
+      execution: initialValues.execution
+        ? {
+            ...initialValues.execution,
+            applicationDate: initialValues.execution.applicationDate
+              ? dayjs(initialValues.execution.applicationDate)
+              : null,
+            stayDate: initialValues.execution.stayDate
+              ? dayjs(initialValues.execution.stayDate)
+              : null,
+            satisfactionDate: initialValues.execution.satisfactionDate
+              ? dayjs(initialValues.execution.satisfactionDate)
+              : null,
+          }
+        : undefined,
     };
   }, [initialValues]);
 
@@ -724,6 +862,16 @@ const LitigationForm = ({
       serviceDate: values.serviceDate?.toISOString() || null,
       nextHearingDate: values.nextHearingDate?.toISOString() || null,
       lastHearingDate: values.lastHearingDate?.toISOString() || null,
+      execution: values.execution
+        ? {
+            ...values.execution,
+            applicationDate:
+              values.execution.applicationDate?.toISOString() || null,
+            stayDate: values.execution.stayDate?.toISOString() || null,
+            satisfactionDate:
+              values.execution.satisfactionDate?.toISOString() || null,
+          }
+        : undefined,
       firstParty: values.firstParty
         ? formatPartyForSubmit(values.firstParty)
         : undefined,
@@ -753,6 +901,7 @@ const LitigationForm = ({
       <CourtCard form={form} showOtherCourt={showOtherCourt} setShowOtherCourt={setShowOtherCourt} />
       <CaseCommencementCard form={form} showOtherMode={showOtherMode} setShowOtherMode={setShowOtherMode} />
       <PartiesCard />
+      <ExecutionCard form={form} />
       <Card title="Legal Basis & Issues" className="mb-6">
         <Row gutter={16}>
           <Col xs={24} md={12}>

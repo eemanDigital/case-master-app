@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import DOMPurify from "dompurify";
 import { useDispatch } from "react-redux";
 import {
   Modal,
@@ -294,7 +295,7 @@ const CreateTemplateModal = ({ visible, onClose, onSuccess }) => {
           lineHeight: 1.8,
           border: "1px solid #e8e8e8",
         }}
-        dangerouslySetInnerHTML={{ __html: preview }}
+        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(preview) }}
       />
     );
   };

@@ -18,6 +18,12 @@ const { syncMatterBilling } = require("../utils/matterBillingSync");
 const catchAsync = require("../utils/catchAsync");
 const AppError = require("../utils/appError");
 const { dispatch } = require("../utils/automationEngine");
+const {
+  validateLitigationStage,
+  recordStageTransition,
+  syncMatterDisposition,
+  validateMatterDisposition,
+} = require("../utils/matterLifecycle");
 
 const sessionHelper = require("../utils/sessionHelper");
 
@@ -105,7 +111,7 @@ const populateDetailByType = async (matter) => {
  * @access  Private
  */
 exports.createMatter = catchAsync(async (req, res, next) => {
-  const { matterType, detailData, ...matterData } = req.body;
+  const { matterType, detailData, lifecycleReason, ...matterData } = req.body;
 
   // Validate matter type
   if (!matterType) {
@@ -121,6 +127,56 @@ exports.createMatter = catchAsync(async (req, res, next) => {
     return next(
       new AppError("Lower-court case details are required", 400),
     );
+  }
+  if (
+    matterType === "litigation" &&
+    !detailData &&
+    (matterData.status === "completed" ||
+      matterData.status === "closed" ||
+      matterData.outcome)
+  ) {
+    return next(
+      new AppError(
+        "Create the litigation case details before setting a final status or outcome.",
+        400,
+      ),
+    );
+  }
+
+  let litigationDetailData;
+  if (matterType === "litigation" && detailData) {
+    const initialDetailPayload = { ...detailData };
+    [
+      "matterId",
+      "firmId",
+      "stageHistory",
+      "createdBy",
+      "createdAt",
+      "isDeleted",
+      "deletedAt",
+      "deletedBy",
+    ].forEach((field) => delete initialDetailPayload[field]);
+    litigationDetailData = new LitigationDetail({
+      ...initialDetailPayload,
+      firmId: req.firmId,
+    });
+    validateLitigationStage(litigationDetailData);
+
+    const lifecycleMatter = {
+      status: matterData.status || "active",
+      outcome: matterData.outcome || null,
+      actualClosureDate: matterData.actualClosureDate,
+      lifecycleHistory: [],
+    };
+    syncMatterDisposition(
+      lifecycleMatter,
+      litigationDetailData,
+      "litigation-update",
+      req.user._id,
+      lifecycleReason,
+    );
+    validateMatterDisposition(lifecycleMatter, litigationDetailData);
+    Object.assign(matterData, lifecycleMatter);
   }
 
   // Start a session for transaction
@@ -148,7 +204,9 @@ exports.createMatter = catchAsync(async (req, res, next) => {
       await DetailModel.create(
         [
           {
-            ...detailData,
+            ...(litigationDetailData
+              ? litigationDetailData.toObject()
+              : detailData),
             matterId: newMatter._id,
             firmId: req.firmId,
             createdBy: req.user._id,
@@ -396,7 +454,7 @@ exports.getMatterBillingSummary = catchAsync(async (req, res, next) => {
  */
 exports.updateMatter = catchAsync(async (req, res, next) => {
   const { id } = req.params;
-  const { detailData, ...matterData } = req.body;
+  const { detailData, lifecycleReason, ...matterData } = req.body;
 
   // Fields that should not be updated directly
   const restrictedFields = [
@@ -405,6 +463,7 @@ exports.updateMatter = catchAsync(async (req, res, next) => {
     "createdBy",
     "createdAt",
     "matterType", // Changing matter type requires special handling
+    "lifecycleHistory",
   ];
 
   restrictedFields.forEach((field) => delete matterData[field]);
@@ -416,49 +475,120 @@ exports.updateMatter = catchAsync(async (req, res, next) => {
     return next(new AppError("Matter not found", 404));
   }
 
-  // const session = await Matter.startSession();
-  // session.startTransaction();
-
   try {
-    // Update main matter document
-    const matter = await Matter.findOneAndUpdate(
-      buildFirmQuery(req, { _id: id }),
-      {
-        ...matterData,
-        matterType: existingMatter.matterType,
-        lastModifiedBy: req.user._id,
-        lastActivityDate: Date.now(),
-      },
-      {
-        new: true,
-        runValidators: true,
-        // session,
-      },
-    );
-
-    // Update type-specific details if provided
+    let updatedDetail;
     if (detailData && Object.keys(detailData).length > 0) {
       const DetailModel = getDetailModel(existingMatter.matterType);
+      const detailPayload = { ...detailData };
+      if (existingMatter.matterType === "litigation") {
+        [
+          "matterId",
+          "firmId",
+          "stageHistory",
+          "createdBy",
+          "createdAt",
+          "isDeleted",
+          "deletedAt",
+          "deletedBy",
+        ].forEach((field) => delete detailPayload[field]);
+      }
 
       if (DetailModel) {
-        await DetailModel.findOneAndUpdate(
-          { matterId: matter._id, firmId: req.firmId },
-          {
-            ...detailData,
-            lastModifiedBy: req.user._id,
-          },
-          {
-            new: true,
-            runValidators: true,
-            upsert: true,
-            // session,
-          },
-        );
+        updatedDetail = await DetailModel.findOne({
+          matterId: existingMatter._id,
+          firmId: req.firmId,
+        });
+
+        if (!updatedDetail) {
+          updatedDetail = new DetailModel({
+            ...detailPayload,
+            matterId: existingMatter._id,
+            firmId: req.firmId,
+            createdBy: req.user._id,
+          });
+        } else {
+          const previousStage = updatedDetail.currentStage;
+          updatedDetail.set(detailPayload);
+
+          if (existingMatter.matterType === "litigation") {
+            validateLitigationStage(updatedDetail);
+            recordStageTransition(
+              updatedDetail,
+              previousStage,
+              req.user._id,
+              lifecycleReason,
+            );
+          }
+        }
+
+        if (
+          existingMatter.matterType === "litigation" &&
+          updatedDetail.isNew
+        ) {
+          validateLitigationStage(updatedDetail);
+        }
+        updatedDetail.lastModifiedBy = req.user._id;
       }
     }
 
-    // await session.commitTransaction();
-    // session.endSession();
+    const previousStatus = existingMatter.status;
+    const previousOutcome = existingMatter.outcome || null;
+    const previousClosureDate = existingMatter.actualClosureDate;
+    existingMatter.set({
+      ...matterData,
+      matterType: existingMatter.matterType,
+      lastModifiedBy: req.user._id,
+      lastActivityDate: Date.now(),
+    });
+
+    if (
+      previousStatus !== existingMatter.status ||
+      previousOutcome !== (existingMatter.outcome || null) ||
+      String(previousClosureDate || "") !==
+        String(existingMatter.actualClosureDate || "")
+    ) {
+      existingMatter.lifecycleHistory.push({
+        statusFrom: previousStatus,
+        statusTo: existingMatter.status,
+        outcomeFrom: previousOutcome,
+        outcomeTo: existingMatter.outcome || null,
+        closureDateFrom: previousClosureDate,
+        closureDateTo: existingMatter.actualClosureDate,
+        source: "matter-update",
+        changedBy: req.user._id,
+        reason: lifecycleReason,
+      });
+    }
+
+    if (existingMatter.matterType === "litigation") {
+      const litigationDetail =
+        updatedDetail ||
+        (await LitigationDetail.findOne({
+          matterId: existingMatter._id,
+          firmId: req.firmId,
+        }));
+      const lifecycleChanged =
+        previousStatus !== existingMatter.status ||
+        previousOutcome !== (existingMatter.outcome || null) ||
+        String(previousClosureDate || "") !==
+          String(existingMatter.actualClosureDate || "") ||
+        Boolean(detailData && detailData.currentStage);
+      if (litigationDetail && updatedDetail) {
+        syncMatterDisposition(
+          existingMatter,
+          litigationDetail,
+          "litigation-update",
+          req.user._id,
+          lifecycleReason,
+        );
+      }
+      if (lifecycleChanged) {
+        validateMatterDisposition(existingMatter, litigationDetail);
+      }
+    }
+
+    if (updatedDetail) await updatedDetail.save();
+    const matter = await existingMatter.save();
 
     // Fetch updated matter with details
     const updatedMatter = await Matter.findById(matter._id)
@@ -1160,6 +1290,26 @@ exports.bulkUpdateMatters = catchAsync(async (req, res, next) => {
 
   if (accessibleMatterIds.length === 0) {
     return next(new AppError("No accessible matters found", 404));
+  }
+
+  const lifecycleFields = ["status", "outcome", "actualClosureDate"];
+  if (
+    Object.prototype.hasOwnProperty.call(updates, "lifecycleHistory") ||
+    (lifecycleFields.some((field) =>
+      Object.prototype.hasOwnProperty.call(updates, field),
+    ) &&
+      (await Matter.exists({
+        _id: { $in: accessibleMatterIds },
+        firmId: req.firmId,
+        matterType: "litigation",
+      })))
+  ) {
+    return next(
+      new AppError(
+        "Litigation lifecycle fields must be changed through the validated matter workflow, not bulk updates.",
+        400,
+      ),
+    );
   }
 
   // Update matters

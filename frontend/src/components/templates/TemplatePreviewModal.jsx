@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Modal, Tabs, Tag, Table, Typography, Space, Button, Descriptions } from "antd";
 import { FileAddOutlined, CloseOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
+import DOMPurify from "dompurify";
 
 const { Text, Title } = Typography;
 
@@ -78,7 +79,7 @@ const TemplatePreviewModal = ({ visible, template, onClose, onUse }) => {
           border: "1px solid #e8e8e8",
           borderRadius: 4,
         }}
-        dangerouslySetInnerHTML={{ __html: highlightedContent }}
+        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(highlightedContent) }}
       />
     );
   };

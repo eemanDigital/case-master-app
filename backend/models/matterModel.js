@@ -57,6 +57,32 @@ const contactPersonSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const lifecycleHistorySchema = new mongoose.Schema(
+  {
+    statusFrom: String,
+    statusTo: String,
+    outcomeFrom: String,
+    outcomeTo: String,
+    closureDateFrom: Date,
+    closureDateTo: Date,
+    changedAt: { type: Date, default: Date.now },
+    changedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    source: {
+      type: String,
+      enum: [
+        "matter-update",
+        "litigation-update",
+        "judgment",
+        "settlement",
+        "appeal",
+      ],
+      required: true,
+    },
+    reason: { type: String, trim: true, maxlength: 1000 },
+  },
+  { _id: false },
+);
+
 // Matter Schema - Universal container for all legal work
 const matterSchema = new mongoose.Schema(
   {
@@ -277,6 +303,11 @@ const matterSchema = new mongoose.Schema(
         "other",
       ],
       default: null,
+    },
+
+    lifecycleHistory: {
+      type: [lifecycleHistorySchema],
+      default: [],
     },
 
     priority: {

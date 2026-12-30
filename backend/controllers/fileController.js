@@ -32,12 +32,6 @@ const multerFilter = (req, file, cb) => {
     "image/webp",
     // Archives
     "application/zip",
-    "application/x-rar-compressed",
-    // Add more MIME types for common file extensions
-    "application/json",
-    "text/html",
-    "text/xml",
-    "application/rtf",
   ];
 
   // Also check by file extension for safety
@@ -57,17 +51,12 @@ const multerFilter = (req, file, cb) => {
     ".gif",
     ".webp",
     ".zip",
-    ".rar",
-    ".json",
-    ".html",
-    ".xml",
-    ".rtf",
   ];
 
   const fileExtension = path.extname(file.originalname).toLowerCase();
 
   if (
-    allowedTypes.includes(file.mimetype) ||
+    allowedTypes.includes(file.mimetype) &&
     allowedExtensions.includes(fileExtension)
   ) {
     cb(null, true);
@@ -114,6 +103,37 @@ const validateEntityId = (entityId) => {
   }
 
   return null;
+};
+
+const validateFileSignature = (file) => {
+  if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length < 4) {
+    return false;
+  }
+
+  const bytes = file.buffer.subarray(0, 16);
+  const ext = path.extname(file.originalname).toLowerCase();
+  const pdf = bytes.subarray(0, 5).toString("ascii") === "%PDF-";
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const gif = bytes.subarray(0, 6).toString("ascii").startsWith("GIF8");
+  const webp = bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP";
+  const zip = bytes[0] === 0x50 && bytes[1] === 0x4b;
+
+  if (ext === ".pdf") return pdf;
+  if ([".png"].includes(ext)) return png;
+  if ([".jpg", ".jpeg"].includes(ext)) return jpeg;
+  if (ext === ".gif") return gif;
+  if (ext === ".webp") return webp;
+  if ([".docx", ".xlsx", ".pptx", ".zip"].includes(ext)) return zip;
+  if ([".txt", ".csv"].includes(ext)) return true;
+
+  // Legacy Office documents require the OLE Compound File signature.
+  if ([".doc", ".xls", ".ppt"].includes(ext)) {
+    return bytes.subarray(0, 8).equals(Buffer.from("d0cf11e0a1b11ae1", "hex"));
+  }
+
+  return false;
 };
 
 /**
@@ -181,6 +201,9 @@ exports.uploadFile = async (req, res, next) => {
   try {
     if (!req.file) {
       return next(new AppError("Please upload a file", 400));
+    }
+    if (!validateFileSignature(req.file)) {
+      return next(new AppError("File content does not match its declared type", 400));
     }
 
     const {
@@ -284,6 +307,15 @@ exports.uploadMultipleFiles = async (req, res, next) => {
   try {
     if (!req.files || req.files.length === 0) {
       return next(new AppError("Please upload at least one file", 400));
+    }
+    const invalidFile = req.files.find((file) => !validateFileSignature(file));
+    if (invalidFile) {
+      return next(
+        new AppError(
+          `File content does not match its declared type: ${invalidFile.originalname}`,
+          400,
+        ),
+      );
     }
 
     const {

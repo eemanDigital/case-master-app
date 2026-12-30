@@ -15,22 +15,19 @@ import {
   fileAppeal,
   selectActionLoading,
 } from "../../redux/features/litigation/litigationSlice";
-import { DATE_FORMAT, COURT_TYPES } from "../../utils/litigationConstants";
+import {
+  APPEAL_STATUS,
+  DATE_FORMAT,
+  COURT_TYPES,
+} from "../../utils/litigationConstants";
 
 const { Option } = Select;
-
-const APPEAL_STATUS = [
-  { value: "pending", label: "Pending", color: "blue" },
-  { value: "admitted", label: "Admitted", color: "green" },
-  { value: "dismissed", label: "Dismissed", color: "red" },
-  { value: "withdrawn", label: "Withdrawn", color: "orange" },
-  { value: "decided", label: "Decided", color: "purple" },
-];
 
 const AppealFilingModal = ({ visible, onCancel, matterId, initialValues }) => {
   const [form] = Form.useForm();
   const dispatch = useDispatch();
   const loading = useSelector(selectActionLoading);
+  const appealStatus = Form.useWatch("appealStatus", form);
 
   const handleSubmit = async (values) => {
     try {
@@ -40,6 +37,7 @@ const AppealFilingModal = ({ visible, onCancel, matterId, initialValues }) => {
         appealCourt: values.appealCourt,
         appealSuitNo: values.appealSuitNo,
         appealStatus: values.appealStatus || "pending",
+        decisionDate: values.decisionDate?.toISOString(),
       };
 
       await dispatch(fileAppeal({ matterId, appealData })).unwrap();
@@ -57,6 +55,9 @@ const AppealFilingModal = ({ visible, onCancel, matterId, initialValues }) => {
         ...initialValues,
         appealDate: initialValues.appealDate
           ? dayjs(initialValues.appealDate)
+          : null,
+        decisionDate: initialValues.decisionDate
+          ? dayjs(initialValues.decisionDate)
           : null,
       }
     : {
@@ -139,6 +140,22 @@ const AppealFilingModal = ({ visible, onCancel, matterId, initialValues }) => {
             ))}
           </Select>
         </Form.Item>
+
+        {appealStatus && appealStatus !== "pending" && (
+          <Form.Item
+            name="decisionDate"
+            label="Appeal Decision Date"
+            rules={[
+              { required: true, message: "Decision date is required" },
+            ]}>
+            <DatePicker
+              style={{ width: "100%" }}
+              format={DATE_FORMAT}
+              placeholder="Select decision date"
+              size="large"
+            />
+          </Form.Item>
+        )}
 
         <Form.Item>
           <Space className="w-full justify-end">

@@ -1007,6 +1007,7 @@ exports.loginWithCode = catchAsync(async (req, res, next) => {
 exports.logout = (req, res) => {
   res.cookie("jwt", "", {
     expires: new Date(0),
+    maxAge: 0,
     httpOnly: true,
     secure: process.env.NODE_ENV === "production" ? true : false,
     sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",

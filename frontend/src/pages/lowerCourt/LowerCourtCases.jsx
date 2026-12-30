@@ -94,10 +94,6 @@ const MATTER_STATUSES = [
   { value: "completed", label: "Completed" },
   { value: "closed", label: "Closed" },
   { value: "archived", label: "Archived" },
-  { value: "settled", label: "Settled" },
-  { value: "withdrawn", label: "Withdrawn" },
-  { value: "won", label: "Won" },
-  { value: "lost", label: "Lost" },
 ];
 
 const titleCase = (value) =>

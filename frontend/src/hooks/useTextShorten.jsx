@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DOMPurify from "dompurify";
 
 const useTextShorten = () => {
   const [showFullText, setShowFullText] = useState({}); // State to manage update display
@@ -28,7 +29,7 @@ const useTextShorten = () => {
         <span>
           <span
             dangerouslySetInnerHTML={{
-              __html: `${decodedText.substring(0, maxLength)}...`,
+              __html: DOMPurify.sanitize(`${decodedText.substring(0, maxLength)}...`),
             }}
           />
           <button
@@ -48,7 +49,7 @@ const useTextShorten = () => {
     } else {
       return (
         <span>
-          <span dangerouslySetInnerHTML={{ __html: decodedText }} />
+          <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(decodedText) }} />
           {decodedText.length > maxLength && (
             <button
               onClick={() => toggleShowFullText(id)}

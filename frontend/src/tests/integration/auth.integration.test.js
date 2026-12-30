@@ -17,7 +17,6 @@ describe("Auth Integration Tests with MSW", () => {
 
       expect(result.data.user).toBeDefined();
       expect(result.data.user.email).toBe("user@example.com");
-      expect(result.data.token).toBeDefined();
     });
 
     it("should register new user successfully", async () => {
@@ -109,7 +108,6 @@ describe("Redux Integration Tests with MSW", () => {
       const result = await authService.login(credentials);
       
       expect(result.data.user).toBeDefined();
-      expect(result.data.token).toBeDefined();
     });
   });
 

@@ -104,14 +104,26 @@ const LitigationFilters = ({
                 placeholder="Select stage"
                 size="large"
                 className="w-full [&_.ant-select-selector]:rounded-lg">
-                <Option value="filing">Filing</Option>
+                <Option value="pre-filing">Pre-Filing</Option>
+                <Option value="filed">Filed</Option>
+                <Option value="service">Service</Option>
+                <Option value="pleadings">Pleadings</Option>
+                <Option value="discovery">Discovery</Option>
                 <Option value="pre-trial">Pre-Trial</Option>
                 <Option value="trial">Trial</Option>
-                <Option value="post-trial">Post-Trial</Option>
+                <Option value="ruling">Ruling</Option>
+                <Option value="arraignment">Arraignment</Option>
+                <Option value="bail">Bail</Option>
+                <Option value="plea">Plea</Option>
+                <Option value="prosecution">Prosecution</Option>
+                <Option value="defence">Defence</Option>
+                <Option value="verdict">Verdict</Option>
                 <Option value="judgment">Judgment</Option>
                 <Option value="appeal">Appeal</Option>
+                <Option value="execution">Execution</Option>
+                <Option value="sentencing">Sentencing</Option>
                 <Option value="settled">Settled</Option>
-                <Option value="enforcement">Enforcement</Option>
+                <Option value="closed">Closed</Option>
               </Select>
             </Form.Item>
           </Col>

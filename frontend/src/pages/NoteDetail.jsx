@@ -9,6 +9,7 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import { fetchNote, togglePin, toggleFavorite, deleteNote } from "../redux/features/notes/notesSlice";
 import GoBackButton from "../components/GoBackButton";
+import DOMPurify from "dompurify";
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -72,7 +73,7 @@ const NoteDetail = () => {
     if (!content) return "";
     const unescaped = unescapeHtml(content);
     if (unescaped.includes("<") && unescaped.includes(">")) {
-      return <div dangerouslySetInnerHTML={{ __html: unescaped }} style={{ lineHeight: 1.8, fontSize: "16px", minHeight: "200px" }} />;
+      return <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(unescaped) }} style={{ lineHeight: 1.8, fontSize: "16px", minHeight: "200px" }} />;
     }
     return <div style={{ lineHeight: 1.8, fontSize: "16px", whiteSpace: "pre-wrap" }}>{unescaped}</div>;
   };
